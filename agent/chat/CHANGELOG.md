@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.1
+
+- `History` of a conversation with no runs answers `"events": []`, not `null`.
+
 ## v0.3.0
 
 - Add `Service.Compact` and the optional `Compactor` Log extension (implemented

@@ -56,7 +56,7 @@ func (s *Service) History(ctx context.Context, conversationID string, o HistoryO
 	if o.Runs > MaxHistoryRuns {
 		o.Runs = MaxHistoryRuns
 	}
-	var out History
+	out := History{Events: []chatstream.Event{}} // an empty window is [], not null
 	var active string
 	err := s.with(ctx, conversationID, func(c *conv, _ Conversation) error {
 		if c.run != nil {
