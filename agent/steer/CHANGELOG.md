@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-28
+
+- Agent-output `kind` and `urgency` facets, shadowed by default and retained in traces.
+- Owner contexts: `LayerOwner`, knowledge refs and token budget, skills, suggest-only
+  clues, icon, color and optional `tools_only`, separate from advisory tools.
+- `Registry.Resolve` unions lists, appends instructions and tracks field provenance;
+  scalar settings and dispatch follow precedence. Hard allowlists intersect, with
+  `ToolsRestricted` preserving a disjoint intersection through JSON. `Resolve` uses
+  the same merge for the default and selected context.
+
 ## [0.1.0] - 2026-11-20
 
 - First version: host-neutral steering for an agent turn.
