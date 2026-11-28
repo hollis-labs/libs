@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3.0
+
+- Add `Service.Compact` and the optional `Compactor` Log extension (implemented
+  by `sqlitestore`): delete finished runs' `part.delta` events, and any
+  activity kinds the host names, without changing what a client draws
+  (`part.end` carries each part's whole content; History and the stream already
+  leave those deltas out). The run still going is left whole; the cursor space
+  keeps its holes.
+
 ## v0.2.0
 
 - Add `Service.History` and `GET /conversations/{id}/history`: a window of

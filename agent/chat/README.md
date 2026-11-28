@@ -66,6 +66,10 @@ latest runs, draws them at once, follows `events` with `after` set to the
 history's `head`, and reads older windows with `before` set to the oldest
 `from` it has.
 
+A long-lived log can be compacted: `Service.Compact` deletes finished runs'
+deltas (and activity kinds the host names) through a Log that implements
+`Compactor` (`sqlitestore` does). Clients draw the same thing afterwards.
+
 Submitting a turn does not return its events; the client reads them on its
 event stream. That makes a second viewer and a reconnect the same code path as
 the first client. `cursor` is the conversation's head when the turn was
