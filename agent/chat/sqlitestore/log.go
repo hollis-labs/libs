@@ -268,3 +268,31 @@ func oldestOverBytes(ctx context.Context, tx store.Tx, stream string, pruned uin
 	}
 	return 0, rows.Err()
 }
+
+// Delete implements chat.Compactor: it removes the given records of a stream. The cursor
+// space keeps the holes; readers skip them.
+func (s *Store) Delete(ctx context.Context, stream string, seqs []streamhub.Seq) (int, error) {
+	if len(seqs) == 0 {
+		return 0, nil
+	}
+	if err := s.enter(ctx); err != nil {
+		return 0, err
+	}
+	defer s.leave()
+	n := 0
+	err := s.db.WriteTx(ctx, func(ctx context.Context, tx store.Tx) error {
+		for _, seq := range seqs {
+			res, err := tx.ExecContext(ctx, `DELETE FROM chat_records WHERE stream = ? AND seq = ?`, stream, uint64(seq))
+			if err != nil {
+				return err
+			}
+			k, _ := res.RowsAffected()
+			n += int(k)
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, fmt.Errorf("sqlitestore: delete from %q: %w", stream, err)
+	}
+	return n, nil
+}
