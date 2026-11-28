@@ -53,11 +53,18 @@ All routes sit under the prefix the host mounts the handler at. Bodies are JSON.
 | `POST /conversations/{id}/attachments` | Attach. Body `{role: "viewer"\|"controller", stream: "deltas"\|"committed"}`. | `read`; `control` for a controller | `201 {attachment_id, head, role, stream, generation}` |
 | `DELETE /conversations/{id}/attachments/{attachment}` | Detach. Releases the lease if held. Never stops a run. | `read`; `control` for a controller's attachment | `204` |
 | `GET /conversations/{id}/events?attachment=&after=` | The SSE event stream. | `read` | `200 text/event-stream` |
+| `GET /conversations/{id}/history?runs=&before=&through=` | A window of whole runs, newest last, without finished runs' deltas (`Service.History`). Default 13 runs; `before` reads the window older than a `from`; `through` widens back to the run holding that seq. | `read` | `200 {events, from, head, more}` |
+| `GET /conversations/{id}/search?q=&limit=` | Finished parts whose text holds `q` (any case), newest first (`Service.Search`). | `read` | `200 {hits: [{seq, run_id, run_seq, snippet}]}` |
 | `POST /conversations/{id}/lease` | Acquire or renew the input lease. Body `{attachment}`. | `control`, a controller attachment | `200 {attachment, expires_at}`; `409 lease_held` |
 | `POST /conversations/{id}/lease/takeover` | Take the lease from its holder. Body `{attachment}`. | `takeover` | `200 {attachment, expires_at}` |
 | `POST /conversations/{id}/turns` | Submit a turn. Body `{attachment, text, context, meta, request_id}`. | `control`, the lease (acquired if free) | `202 {run_id, cursor}`; `403 lease_required`; `409 run_active`; `422` when the host refuses |
 | `POST /conversations/{id}/runs/{run}/cancel` | Cancel the active run. Body `{attachment}` (or `?attachment=`). | `control`, the lease | `202 {run_id}`; `409 run_not_active` |
 | `POST /conversations/{id}/approvals/{approval}` | Answer an approval. Body `{attachment, decision: "allow"\|"deny", scope: "once"\|"conversation"\|"always"}`. | `control`, the lease | `204`; `409 approval_resolved`; `422 scope_unavailable` |
+
+A client with a long conversation need not replay it: it reads `history` for the
+latest runs, draws them at once, follows `events` with `after` set to the
+history's `head`, and reads older windows with `before` set to the oldest
+`from` it has.
 
 Submitting a turn does not return its events; the client reads them on its
 event stream. That makes a second viewer and a reconnect the same code path as

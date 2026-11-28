@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.2.0
+
+- Add `Service.History` and `GET /conversations/{id}/history`: a window of
+  whole runs (newest last, finished runs without deltas) so a client draws the
+  recent part of a long conversation at once and reads older windows on
+  demand, instead of replaying the log through the event stream.
+- Add `Service.Search` and `GET /conversations/{id}/search`: finished parts
+  whose text matches, newest first, with the run to widen the history back to.
+
 ## v0.1.0
 
 - Add the conversation wire: `Service` and `NewHandler` serve one durable
