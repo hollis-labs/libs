@@ -96,6 +96,18 @@ func TestDisjointAllowlistsStayRestrictedAcrossJSON(t *testing.T) {
 	}
 }
 
+func TestPinCanSelectTheDefaultOverFocus(t *testing.T) {
+	r, _ := NewRegistry(Preset{Name: "general", Delivery: "now", Instructions: "General."})
+	_ = r.Add(LayerModule, "editor", Preset{Name: "engineering", Delivery: "digest"})
+	got, err := r.Resolve("general", "engineering", "general")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Preset.Name != "general" || got.Preset.Delivery != "now" || got.Preset.Instructions != "General." {
+		t.Fatalf("the deliberate default lost to focus: %+v", got)
+	}
+}
+
 func TestOutputFacetsShadowAndSurviveTrace(t *testing.T) {
 	c := Classification{FacetKind: {Label: "question", P: .9}, FacetUrgency: {Label: "high", P: .8}}
 	for f, r := range c {

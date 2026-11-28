@@ -35,12 +35,12 @@ func (r *Registry) Resolve(names ...string) (ResolvedPreset, error) {
 
 func (r *Registry) resolve(names ...string) (ResolvedPreset, error) {
 	out := ResolvedPreset{Fields: map[string][]PresetSource{}}
-	seen := map[string]bool{}
-	for _, name := range names {
-		if name == "" || seen[name] {
+	for i, name := range names {
+		// A pin may deliberately select the default/focus context again. Its
+		// final occurrence carries that higher selection precedence.
+		if name == "" || slices.Contains(names[i+1:], name) {
 			continue
 		}
-		seen[name] = true
 		entries := slices.Clone(r.entries[name])
 		if len(entries) == 0 {
 			return ResolvedPreset{}, fmt.Errorf("%w: %s", ErrUnknownPreset, name)
