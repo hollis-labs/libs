@@ -18,6 +18,10 @@ const (
 	FacetAct Facet = "act"
 	// FacetAffect is the owner's state of mind (rushed, stuck, exploring).
 	FacetAffect Facet = "affect"
+	// FacetKind classifies agent output: result, failure, question, progress or notice.
+	FacetKind Facet = "kind"
+	// FacetUrgency classifies agent output: low, normal, high or critical.
+	FacetUrgency Facet = "urgency"
 )
 
 // FacetResult is the classifier's answer for one facet.
@@ -64,10 +68,12 @@ const AutoFloor = 0.5
 // Nothing applies on its own.
 func DefaultPolicy() Policy {
 	return Policy{
-		FacetSlot:   {Gate: GateSuggest, Threshold: 0.7},
-		FacetPreset: {Gate: GateSuggest, Threshold: 0.8},
-		FacetAct:    {Gate: GateShadow, Threshold: 0.7},
-		FacetAffect: {Gate: GateShadow, Threshold: 0.7},
+		FacetSlot:    {Gate: GateSuggest, Threshold: 0.7},
+		FacetPreset:  {Gate: GateSuggest, Threshold: 0.8},
+		FacetAct:     {Gate: GateShadow, Threshold: 0.7},
+		FacetAffect:  {Gate: GateShadow, Threshold: 0.7},
+		FacetKind:    {Gate: GateShadow, Threshold: 0.7},
+		FacetUrgency: {Gate: GateShadow, Threshold: 0.7},
 	}
 }
 
@@ -150,7 +156,7 @@ func (v Verdict) overrule(why string) Verdict {
 // knownFacet reports whether f is one of the facets steering knows.
 func knownFacet(f Facet) bool {
 	switch f {
-	case FacetSlot, FacetPreset, FacetAct, FacetAffect:
+	case FacetSlot, FacetPreset, FacetAct, FacetAffect, FacetKind, FacetUrgency:
 		return true
 	}
 	return false

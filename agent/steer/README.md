@@ -62,16 +62,32 @@ the host offers; accepting a slot needs a selector that implements `Pinner`.
 | `LayerDefault` | `DefaultPresets()`: general, focus, triage, research | nothing |
 | `LayerModule` | a module, named as the source | defaults |
 | `LayerApp` | the app | modules and defaults |
+| `LayerOwner` | the owner | app, modules and defaults |
 
-A preset of the same name in a higher layer replaces the lower one whole
-(app > module > default); between modules, the first registered wins. The
+`Registry.Get` returns the highest layer's definition of a name; between
+modules, the first registered wins. `Registry.Resolve(names...)` combines
+contexts in increasing selection precedence and their definitions in layer
+order. Lists union, instructions append, and non-empty scalar fields and
+dispatch use the highest precedence value. Field provenance accompanies the
+result. The turn resolver combines the default with its selected context. The
 default preset cannot be removed while it is the default. `Registry.Check`
 reports presets that name slots, reflexes or rules the host lacks.
+
+Presets also carry knowledge refs with a token budget, skills, suggest-only
+clues, icon and color. Hosts resolve knowledge into per-turn context. Clues
+never activate a context themselves.
+
+`Tools` is advisory. `ToolsOnly` is an optional hard allowlist; an empty authored
+list means off. Set lists intersect during resolution. A disjoint intersection
+has `ToolsRestricted: true` and no allowed tools: never infer restriction from
+the merged list length. Use `ResolvedPreset.AllowsTool` with the host's safety
+floor, or apply the same check when offering and executing tools. Hosts retain
+asking the owner, approvals, cards and citation tools regardless of a context.
 
 ## Classifier policy
 
 The classifier runs in the host. Per facet (`slot`, `preset`, `act`,
-`affect`), the gate is `shadow` (record only), `suggest` (offer to the owner
+`affect`, output `kind` and output `urgency`), the gate is `shadow` (record only), `suggest` (offer to the owner
 above the threshold) or `auto` (apply above the threshold, which must be at
 least `AutoFloor`, 0.5). An unknown gate is treated as shadow, and a
 confidence that is NaN or outside 0 to 1 counts as abstained. The default
@@ -80,6 +96,12 @@ policy with `WithPolicy` or `SetPolicy`; both validate it.
 
 **`act` and `affect` are data only in this version:** recorded in the trace,
 never suggested or applied.
+
+Output `kind` uses result, failure, question, progress and notice; `urgency`
+uses low, normal, high and critical, matching `agent/desk`. Both default to
+shadow. Their host consumes the verdict; this package never delivers output.
+For a non-mutating delivery preview use `desk.Policy.Decide(item, state,
+questionOpen)`, without submitting to an editor.
 
 ## Reflexes
 

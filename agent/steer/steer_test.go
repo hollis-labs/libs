@@ -445,7 +445,7 @@ func TestDeliberateModeActivatesItsReflexesAndInstructions(t *testing.T) {
 	if !reflect.DeepEqual(turn.Fired.Reminders, []string{"hold non-urgent updates"}) {
 		t.Fatalf("the mode's reflex did not fire: %+v", turn.Fired)
 	}
-	if turn.Instructions[0] != "Be brief." || turn.Instructions[1] != "Keep notes short." {
+	if turn.Instructions[0] != "The owner is concentrating. Keep replies short and do not raise new topics unless asked.\n\nBe brief." || turn.Instructions[1] != "Keep notes short." {
 		t.Fatalf("instructions: %v", turn.Instructions)
 	}
 	if !reflect.DeepEqual(turn.Selection.Names(), []string{"notes", "drafts"}) || !reflect.DeepEqual(turn.Tools, []string{"drafts_write", "notes_read"}) {

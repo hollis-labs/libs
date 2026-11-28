@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -28,6 +29,16 @@ type Preset struct {
 	Rules []string `json:"rules,omitempty"`
 	// Tools are tools to keep top of mind, by name.
 	Tools []string `json:"tools,omitempty"`
+	// ToolsOnly is an optional hard allowlist, distinct from advisory Tools.
+	// Empty means unrestricted on an authored preset. See ResolvedPreset.ToolsRestricted
+	// for an intersection that allows no tools. Hosts always retain their safety floor.
+	ToolsOnly []string  `json:"tools_only,omitempty"`
+	Knowledge Knowledge `json:"knowledge,omitempty"`
+	Skills    []string  `json:"skills,omitempty"`
+	// Clues suggest this context; they never activate it by themselves.
+	Clues []Clue `json:"clues,omitempty"`
+	Icon  string `json:"icon,omitempty"`
+	Color string `json:"color,omitempty"`
 	// OutputStyle names how replies are written ("brief", "detailed"); the host interprets it.
 	OutputStyle string `json:"output_style,omitempty"`
 	// Delivery names the delivery policy that paces output; the host interprets it.
@@ -37,6 +48,19 @@ type Preset struct {
 	Dispatch []string `json:"dispatch,omitempty"`
 }
 
+// Knowledge names per-turn context sources and their combined token budget.
+// The host resolves refs and applies the budget outside the system prompt.
+type Knowledge struct {
+	Refs        []string `json:"refs,omitempty"`
+	TokenBudget int      `json:"token_budget,omitempty"`
+}
+
+// Clue is a suggest-only match hint interpreted by the host.
+type Clue struct {
+	Kind  string `json:"kind"` // window, module, view, layout, seat, topic, time_window, classifier
+	Value string `json:"value"`
+}
+
 var presetName = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
 
 // Validate checks a preset's name.
@@ -44,11 +68,24 @@ func (p Preset) Validate() error {
 	if !presetName.MatchString(p.Name) {
 		return fmt.Errorf("preset name %q: use lower case letters, digits, dots, dashes and underscores", p.Name)
 	}
+	if p.Knowledge.TokenBudget < 0 {
+		return errors.New("knowledge token budget cannot be negative")
+	}
+	for _, c := range p.Clues {
+		switch c.Kind {
+		case "window", "module", "view", "layout", "seat", "topic", "time_window", "classifier":
+		default:
+			return fmt.Errorf("unknown context clue %q", c.Kind)
+		}
+		if strings.TrimSpace(c.Value) == "" {
+			return errors.New("context clue value is required")
+		}
+	}
 	return nil
 }
 
 // Layer is where a preset came from. A higher layer replaces a lower one of the same name:
-// app > module > default.
+// owner > app > module > default.
 type Layer int
 
 const (
@@ -56,8 +93,10 @@ const (
 	LayerDefault Layer = iota
 	// LayerModule is presets a module contributes.
 	LayerModule
-	// LayerApp is the app's own presets. They win.
+	// LayerApp is the app's own presets.
 	LayerApp
+	// LayerOwner is the owner's definitions, above shipped app presets.
+	LayerOwner
 )
 
 func (l Layer) String() string {
@@ -68,6 +107,8 @@ func (l Layer) String() string {
 		return "module"
 	case LayerApp:
 		return "app"
+	case LayerOwner:
+		return "owner"
 	}
 	return fmt.Sprintf("layer(%d)", int(l))
 }
@@ -75,7 +116,7 @@ func (l Layer) String() string {
 // MarshalText writes the layer's name.
 func (l Layer) MarshalText() ([]byte, error) {
 	switch l {
-	case LayerDefault, LayerModule, LayerApp:
+	case LayerDefault, LayerModule, LayerApp, LayerOwner:
 		return []byte(l.String()), nil
 	}
 	return nil, fmt.Errorf("unknown layer %d", int(l))
@@ -90,8 +131,10 @@ func (l *Layer) UnmarshalText(b []byte) error {
 		*l = LayerModule
 	case "app":
 		*l = LayerApp
+	case "owner":
+		*l = LayerOwner
 	default:
-		return fmt.Errorf("unknown layer %q: use default, module or app", b)
+		return fmt.Errorf("unknown layer %q: use default, module, app or owner", b)
 	}
 	return nil
 }
@@ -145,7 +188,7 @@ func (r *Registry) Add(layer Layer, source string, p Preset) error {
 		return err
 	}
 	switch layer {
-	case LayerDefault, LayerApp:
+	case LayerDefault, LayerApp, LayerOwner:
 		if source != "" {
 			return fmt.Errorf("preset %s: only a module preset names a source", p.Name)
 		}
@@ -210,6 +253,10 @@ func (r *Registry) Default() string {
 func (r *Registry) Get(name string) (Preset, Origin, bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
+	return r.get(name)
+}
+
+func (r *Registry) get(name string) (Preset, Origin, bool) {
 	list := r.entries[name]
 	if len(list) == 0 {
 		return Preset{}, Origin{}, false
@@ -266,6 +313,10 @@ func clonePreset(p Preset) Preset {
 	p.Reflexes = slices.Clone(p.Reflexes)
 	p.Rules = slices.Clone(p.Rules)
 	p.Tools = slices.Clone(p.Tools)
+	p.ToolsOnly = slices.Clone(p.ToolsOnly)
+	p.Knowledge.Refs = slices.Clone(p.Knowledge.Refs)
+	p.Skills = slices.Clone(p.Skills)
+	p.Clues = slices.Clone(p.Clues)
 	p.Dispatch = slices.Clone(p.Dispatch)
 	return p
 }
@@ -342,6 +393,10 @@ const (
 type Resolution struct {
 	Preset Preset `json:"preset"`
 	Origin Origin `json:"origin"`
+	// ToolsRestricted must be honored even when the merged ToolsOnly is empty.
+	ToolsRestricted bool                      `json:"tools_restricted"`
+	Sources         []PresetSource            `json:"sources,omitempty"`
+	Fields          map[string][]PresetSource `json:"fields,omitempty"`
 	// Source is "deliberate", "classified" or "default".
 	Source string `json:"source"`
 	// Verdict is the policy's ruling on the classified preset, if one was classified.
@@ -352,29 +407,38 @@ type Resolution struct {
 // applies, else the default. A deliberate mode that is no longer registered falls through,
 // as if none were set. A classified preset that is not registered is recorded and ignored.
 func Resolve(reg *Registry, deliberate string, cls Classification, policy Policy) Resolution {
+	reg.mu.RLock()
+	defer reg.mu.RUnlock()
+	resolved := func(p Preset, o Origin, source string, verdict *Verdict) Resolution {
+		// Selection and merging share the registry read lock, so a concurrent
+		// edit cannot remove a restriction between those two steps.
+		merged, _ := reg.resolve(reg.deflt, p.Name)
+		return Resolution{Preset: merged.Preset, Origin: o, Source: source, Verdict: verdict,
+			ToolsRestricted: merged.ToolsRestricted, Sources: merged.Sources, Fields: merged.Fields}
+	}
 	var verdict *Verdict
 	if r, ok := cls[FacetPreset]; ok {
 		v := policy.Judge(FacetPreset, r)
 		if v.Outcome != OutcomeRecord {
-			if _, _, known := reg.Get(r.Label); !known {
+			if _, _, known := reg.get(r.Label); !known {
 				v = v.overrule("unknown label")
 			}
 		}
 		verdict = &v
 	}
 	if deliberate != "" {
-		if p, o, ok := reg.Get(deliberate); ok {
+		if p, o, ok := reg.get(deliberate); ok {
 			if verdict != nil {
 				v := verdict.overrule("deliberate mode")
 				verdict = &v
 			}
-			return Resolution{Preset: p, Origin: o, Source: SourceDeliberate, Verdict: verdict}
+			return resolved(p, o, SourceDeliberate, verdict)
 		}
 	}
 	if verdict != nil && verdict.Outcome == OutcomeApply {
-		p, o, _ := reg.Get(verdict.Label)
-		return Resolution{Preset: p, Origin: o, Source: SourceClassified, Verdict: verdict}
+		p, o, _ := reg.get(verdict.Label)
+		return resolved(p, o, SourceClassified, verdict)
 	}
-	p, o, _ := reg.Get(reg.Default())
-	return Resolution{Preset: p, Origin: o, Source: SourceDefault, Verdict: verdict}
+	p, o, _ := reg.get(reg.deflt)
+	return resolved(p, o, SourceDefault, verdict)
 }
