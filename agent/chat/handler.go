@@ -89,6 +89,8 @@ func NewHandler(svc *Service, authorize Authorize, opts ...HandlerOption) (http.
 	mux.HandleFunc("POST /conversations/{id}/attachments", h.attach)
 	mux.HandleFunc("DELETE /conversations/{id}/attachments/{attachment}", h.detach)
 	mux.HandleFunc("GET /conversations/{id}/events", h.events)
+	mux.HandleFunc("GET /conversations/{id}/history", h.history)
+	mux.HandleFunc("GET /conversations/{id}/search", h.search)
 	mux.HandleFunc("POST /conversations/{id}/lease", h.lease)
 	mux.HandleFunc("POST /conversations/{id}/lease/takeover", h.takeover)
 	mux.HandleFunc("POST /conversations/{id}/turns", h.turns)
@@ -265,6 +267,68 @@ func (h *handler) get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, v)
+}
+
+// history answers GET /conversations/{id}/history?before=&runs=&through=: see History.
+func (h *handler) history(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if err := h.allow(r, id, PermRead); err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	q := r.URL.Query()
+	var o HistoryOptions
+	var err error
+	if o.Before, err = uintParam(q.Get("before")); err == nil {
+		if o.Through, err = uintParam(q.Get("through")); err == nil {
+			var runs uint64
+			runs, err = uintParam(q.Get("runs"))
+			o.Runs = int(min(runs, MaxHistoryRuns))
+		}
+	}
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	out, err := h.svc.History(r.Context(), id, o)
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// search answers GET /conversations/{id}/search?q=&limit=: see Search.
+func (h *handler) search(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if err := h.allow(r, id, PermRead); err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	limit, err := uintParam(r.URL.Query().Get("limit"))
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	hits, err := h.svc.Search(r.Context(), id, r.URL.Query().Get("q"), int(min(limit, MaxSearchHits)))
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"hits": hits})
+}
+
+// uintParam reads an optional non-negative integer query parameter; "" is 0.
+func uintParam(v string) (uint64, error) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return 0, nil
+	}
+	n, err := strconv.ParseUint(v, 10, 64)
+	if err != nil {
+		return 0, invalid("%q is not a non-negative integer", v)
+	}
+	return n, nil
 }
 
 func (h *handler) attach(w http.ResponseWriter, r *http.Request) {
