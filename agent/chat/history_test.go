@@ -57,3 +57,12 @@ func TestHistoryWindowsAndSearch(t *testing.T) {
 	}
 	e.wantCode(http.StatusBadRequest, "invalid_request", "GET", "/conversations/"+conv+"/search?q=", nil)
 }
+
+func TestHistoryOfAnEmptyConversationIsAnEmptyList(t *testing.T) {
+	e := newEnv(t)
+	conv := e.conversation()
+	out := e.must(http.StatusOK, "GET", "/conversations/"+conv+"/history", nil)
+	if evs, ok := out["events"].([]any); !ok || len(evs) != 0 {
+		t.Fatalf("events = %#v, want []", out["events"])
+	}
+}
