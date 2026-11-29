@@ -1,0 +1,9 @@
+{
+  "schema": "pipeline.error/1",
+  "code": "stale_revision",
+  "message": "bundle revision 18 is older than applied 19",
+  "retryable": false,
+  "details": {
+    "applied_revision": 19
+  }
+}

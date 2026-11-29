@@ -1,0 +1,81 @@
+{
+  "afterdigest": "sha256:eff4ee3aca966a004911d9ad6aabbc3516bf744ae62f4addb809ce21f0b6967d",
+  "candidatedigest": "sha256:a5f98edce2b19600dfbcb1c7930198fe0b1c01a4b19480e80521d5980fccb784",
+  "decision": {
+    "conversation": "conversation-fixture",
+    "id": "dec_ijvqyi7z652kmi4gotnlwjrzyz",
+    "run": "run-fixture",
+    "seat": "seat-fixture",
+    "session": "session-fixture",
+    "subject": {
+      "kind": "message",
+      "key": "message-fixture"
+    }
+  },
+  "ops": [
+    {
+      "op": "set_facet",
+      "facet": "kind",
+      "policy": {
+        "gate": "off",
+        "threshold": 0.8
+      }
+    }
+  ],
+  "policy": {
+    "schema": "pipeline.policy/1",
+    "writer": "fixture-writer",
+    "revision": 19,
+    "created_at": "2026-01-02T03:04:05Z",
+    "digest": "sha256:8839b3cbccc5c7964636bd273586c674c22f6b4c2679d0e73d9864ecac0fea36",
+    "mode": "shadow",
+    "facets": {
+      "kind": {
+        "gate": "shadow",
+        "threshold": 0.7
+      },
+      "urgency": {
+        "gate": "shadow",
+        "threshold": 0.7
+      }
+    },
+    "delivery": {
+      "module": {
+        "rules": null
+      },
+      "app": {
+        "rules": null
+      },
+      "owner": {
+        "rules": null
+      },
+      "named": null
+    },
+    "owner_rules": [],
+    "floor": [
+      "card_ask",
+      "card_show",
+      "card_update",
+      "cite_resolve"
+    ],
+    "scopes": [
+      {
+        "scope": {
+          "kind": "default"
+        },
+        "snapshot": {
+          "id": "ctx_e28c56665edbf7ff",
+          "name": "",
+          "why": "default",
+          "sources": [],
+          "slots": [],
+          "clues": [],
+          "delivery": "",
+          "tools_restricted": false,
+          "tools_only": []
+        }
+      }
+    ]
+  },
+  "snapshotid": "ctx_e28c56665edbf7ff"
+}

@@ -1,0 +1,3072 @@
+{
+  "$defs": {
+    "Ack": {
+      "additionalProperties": false,
+      "properties": {
+        "applied_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "applied_digest": {
+          "type": "string"
+        },
+        "applied_revision": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "effects": {
+          "$ref": "#/$defs/AckEffects"
+        },
+        "replayed": {
+          "type": "boolean"
+        },
+        "schema": {
+          "enum": [
+            "pipeline.policy.ack/1"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema",
+        "applied_revision",
+        "applied_digest",
+        "applied_at",
+        "replayed",
+        "effects"
+      ],
+      "type": "object"
+    },
+    "AckEffects": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "off",
+            "shadow"
+          ],
+          "type": "string"
+        },
+        "restricted_scopes": {
+          "type": "integer"
+        },
+        "scopes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "mode",
+        "scopes",
+        "restricted_scopes"
+      ],
+      "type": "object"
+    },
+    "Alternative": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "p": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "label",
+        "p"
+      ],
+      "type": "object"
+    },
+    "Approval": {
+      "additionalProperties": false,
+      "properties": {
+        "after_digest": {
+          "type": "string"
+        },
+        "applied_revision": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "base": {
+          "$ref": "#/$defs/Base"
+        },
+        "candidate_digest": {
+          "type": "string"
+        },
+        "candidate_id": {
+          "type": "string"
+        },
+        "candidate_revision": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "card_id": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "replay_digest": {
+          "type": "string"
+        },
+        "replay_id": {
+          "type": "string"
+        },
+        "schema": {
+          "enum": [
+            "pipeline.approval/1"
+          ],
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "pending",
+            "approved",
+            "applied",
+            "stale",
+            "failed",
+            "declined",
+            "superseded",
+            "expired"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema",
+        "id",
+        "candidate_id",
+        "candidate_revision",
+        "candidate_digest",
+        "base",
+        "replay_id",
+        "replay_digest",
+        "after_digest",
+        "state",
+        "card_id",
+        "created_at"
+      ],
+      "type": "object"
+    },
+    "Author": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "owner",
+            "deriver",
+            "agent"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "type": "object"
+    },
+    "Base": {
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "revision",
+        "digest"
+      ],
+      "type": "object"
+    },
+    "BaselineDrift": {
+      "additionalProperties": false,
+      "properties": {
+        "mismatches": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "mismatches"
+      ],
+      "type": "object"
+    },
+    "Basis": {
+      "additionalProperties": false,
+      "properties": {
+        "classifier": {
+          "type": "string"
+        },
+        "delivery": {
+          "type": "string"
+        },
+        "steer": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "classifier",
+        "delivery",
+        "steer"
+      ],
+      "type": "object"
+    },
+    "Candidate": {
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "$ref": "#/$defs/Author"
+        },
+        "base": {
+          "$ref": "#/$defs/Base"
+        },
+        "comment": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "ops": {
+          "items": {
+            "$ref": "#/$defs/PatchOp"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "origin": {
+          "$ref": "#/$defs/Origin"
+        },
+        "revision": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "schema": {
+          "enum": [
+            "pipeline.candidate/1"
+          ],
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "draft",
+            "replayed",
+            "pending",
+            "approved",
+            "applied",
+            "stale",
+            "failed",
+            "declined",
+            "superseded",
+            "expired"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema",
+        "id",
+        "revision",
+        "state",
+        "author",
+        "origin",
+        "base",
+        "ops",
+        "comment"
+      ],
+      "type": "object"
+    },
+    "ClassRule": {
+      "additionalProperties": false,
+      "properties": {
+        "contains": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "result",
+            "failure",
+            "question",
+            "progress",
+            "notice"
+          ],
+          "type": "string"
+        },
+        "kind_hint": {
+          "enum": [
+            "",
+            "assistant_text",
+            "approval",
+            "error",
+            "question",
+            "card"
+          ],
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "needs_owner": {
+          "type": "boolean"
+        },
+        "seat": {
+          "type": "string"
+        },
+        "urgency": {
+          "enum": [
+            "low",
+            "normal",
+            "high",
+            "critical"
+          ],
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "why",
+        "enabled",
+        "seat",
+        "kind_hint",
+        "contains",
+        "kind",
+        "urgency",
+        "needs_owner"
+      ],
+      "type": "object"
+    },
+    "ContextSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "clues": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "delivery": {
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^ctx_[0-9a-f]{16}$",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "slots": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/SnapshotSource"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "tools_only": {
+          "items": {
+            "maxLength": 512,
+            "minLength": 1,
+            "pattern": "^[^*?\\[\\u0000\\r\\n]+$",
+            "type": "string"
+          },
+          "maxItems": 4096,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "tools_restricted": {
+          "type": "boolean"
+        },
+        "why": {
+          "enum": [
+            "default",
+            "pinned",
+            "accepted-suggestion"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "why",
+        "sources",
+        "slots",
+        "clues",
+        "delivery",
+        "tools_restricted",
+        "tools_only"
+      ],
+      "type": "object"
+    },
+    "Correction": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "now",
+            "merge",
+            "hold",
+            "digest",
+            "file"
+          ],
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "result",
+            "failure",
+            "question",
+            "progress",
+            "notice"
+          ],
+          "type": "string"
+        },
+        "topic": {
+          "type": "string"
+        },
+        "transform": {
+          "enum": [
+            "none",
+            "card",
+            "summary"
+          ],
+          "type": "string"
+        },
+        "urgency": {
+          "enum": [
+            "low",
+            "normal",
+            "high",
+            "critical"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "Decision": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "must_surface": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "would_do": {
+                "properties": {
+                  "action": {
+                    "const": "now"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "completeness": {
+                "const": "aborted"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "confidence": {
+                "maximum": 0.5
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "applied": {
+          "type": "null"
+        },
+        "basis": {
+          "$ref": "#/$defs/Basis"
+        },
+        "classified": {
+          "items": {
+            "$ref": "#/$defs/Facet"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "completeness": {
+          "enum": [
+            "complete",
+            "aborted",
+            "errored",
+            "recovered"
+          ],
+          "type": "string"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "context": {
+          "$ref": "#/$defs/DecisionContext"
+        },
+        "conversation_id": {
+          "type": "string"
+        },
+        "correlation": {
+          "enum": [
+            "run",
+            "recovered"
+          ],
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "gating_facet": {
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^dec_[a-z2-7]{26}$",
+          "type": "string"
+        },
+        "message_id": {
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "shadow"
+          ],
+          "type": "string"
+        },
+        "must_surface": {
+          "type": "boolean"
+        },
+        "must_surface_reasons": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "observed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "output": {
+          "$ref": "#/$defs/Output"
+        },
+        "part_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "policy": {
+          "$ref": "#/$defs/DecisionPolicy"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "schema": {
+          "enum": [
+            "pipeline.decision/1"
+          ],
+          "type": "string"
+        },
+        "seat": {
+          "type": "string"
+        },
+        "sequence": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "session": {
+          "type": "string"
+        },
+        "source_run_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "subject": {
+          "$ref": "#/$defs/Subject"
+        },
+        "would_do": {
+          "$ref": "#/$defs/Outcome"
+        }
+      },
+      "required": [
+        "schema",
+        "id",
+        "sequence",
+        "observed_at",
+        "created_at",
+        "mode",
+        "seat",
+        "session",
+        "conversation_id",
+        "run_id",
+        "source_run_id",
+        "correlation",
+        "subject",
+        "message_id",
+        "part_ids",
+        "completeness",
+        "output",
+        "classified",
+        "confidence",
+        "gating_facet",
+        "context",
+        "policy",
+        "would_do",
+        "applied",
+        "must_surface",
+        "must_surface_reasons",
+        "basis"
+      ],
+      "type": "object"
+    },
+    "DecisionContext": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "required_revision": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "snapshot_id": {
+          "type": "string"
+        },
+        "stale": {
+          "type": "boolean"
+        },
+        "why": {
+          "enum": [
+            "default",
+            "pinned",
+            "accepted-suggestion"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "snapshot_id",
+        "name",
+        "why",
+        "scope",
+        "required_revision",
+        "stale"
+      ],
+      "type": "object"
+    },
+    "DecisionDetail": {
+      "additionalProperties": false,
+      "properties": {
+        "candidates": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "decision": {
+          "$ref": "#/$defs/Decision"
+        },
+        "feedback": {
+          "items": {
+            "$ref": "#/$defs/Feedback"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "decision",
+        "feedback",
+        "candidates"
+      ],
+      "type": "object"
+    },
+    "DecisionPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "type": "string"
+        },
+        "layer": {
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "revision",
+        "digest",
+        "layer",
+        "rule",
+        "why"
+      ],
+      "type": "object"
+    },
+    "DecisionSummary": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "must_surface": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "would_do": {
+                "properties": {
+                  "action": {
+                    "const": "now"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "completeness": {
+                "const": "aborted"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "confidence": {
+                "maximum": 0.5
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "applied": {
+          "type": "null"
+        },
+        "basis": {
+          "$ref": "#/$defs/Basis"
+        },
+        "classified": {
+          "items": {
+            "$ref": "#/$defs/Facet"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "completeness": {
+          "enum": [
+            "complete",
+            "aborted",
+            "errored",
+            "recovered"
+          ],
+          "type": "string"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "context": {
+          "$ref": "#/$defs/DecisionContext"
+        },
+        "conversation_id": {
+          "type": "string"
+        },
+        "correlation": {
+          "enum": [
+            "run",
+            "recovered"
+          ],
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "feedback_count": {
+          "type": "integer"
+        },
+        "gating_facet": {
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^dec_[a-z2-7]{26}$",
+          "type": "string"
+        },
+        "last_verdict": {
+          "enum": [
+            "right",
+            "wrong"
+          ],
+          "type": "string"
+        },
+        "message_id": {
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "shadow"
+          ],
+          "type": "string"
+        },
+        "must_surface": {
+          "type": "boolean"
+        },
+        "must_surface_reasons": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "observed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "output": {
+          "$ref": "#/$defs/Output"
+        },
+        "part_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "policy": {
+          "$ref": "#/$defs/DecisionPolicy"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "schema": {
+          "enum": [
+            "pipeline.decision/1"
+          ],
+          "type": "string"
+        },
+        "seat": {
+          "type": "string"
+        },
+        "sequence": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "session": {
+          "type": "string"
+        },
+        "source_run_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "subject": {
+          "$ref": "#/$defs/Subject"
+        },
+        "would_do": {
+          "$ref": "#/$defs/Outcome"
+        }
+      },
+      "required": [
+        "schema",
+        "id",
+        "sequence",
+        "observed_at",
+        "created_at",
+        "mode",
+        "seat",
+        "session",
+        "conversation_id",
+        "run_id",
+        "source_run_id",
+        "correlation",
+        "subject",
+        "message_id",
+        "part_ids",
+        "completeness",
+        "output",
+        "classified",
+        "confidence",
+        "gating_facet",
+        "context",
+        "policy",
+        "would_do",
+        "applied",
+        "must_surface",
+        "must_surface_reasons",
+        "basis",
+        "feedback_count"
+      ],
+      "type": "object"
+    },
+    "Decisions": {
+      "additionalProperties": false,
+      "properties": {
+        "decisions": {
+          "items": {
+            "$ref": "#/$defs/DecisionSummary"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "has_more": {
+          "type": "boolean"
+        },
+        "head": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "next_before": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "schema": {
+          "enum": [
+            "pipeline.decisions/1"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema",
+        "decisions",
+        "head",
+        "next_before",
+        "has_more"
+      ],
+      "type": "object"
+    },
+    "Delivery": {
+      "additionalProperties": false,
+      "properties": {
+        "app": {
+          "$ref": "#/$defs/DeskPolicy"
+        },
+        "module": {
+          "$ref": "#/$defs/DeskPolicy"
+        },
+        "named": {
+          "additionalProperties": {
+            "$ref": "#/$defs/DeskPolicy"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "owner": {
+          "$ref": "#/$defs/DeskPolicy"
+        }
+      },
+      "required": [
+        "module",
+        "app",
+        "owner",
+        "named"
+      ],
+      "type": "object"
+    },
+    "Denial": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "call_id": {
+          "type": "string"
+        },
+        "conversation_id": {
+          "type": "string"
+        },
+        "enforcement": {
+          "enum": [
+            "offer-filter",
+            "call-deny",
+            "permission-deny"
+          ],
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "policy_revision": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "runtime": {
+          "type": "string"
+        },
+        "schema": {
+          "enum": [
+            "pipeline.denial/1"
+          ],
+          "type": "string"
+        },
+        "seat": {
+          "type": "string"
+        },
+        "session": {
+          "type": "string"
+        },
+        "snapshot_id": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "transport": {
+          "enum": [
+            "mcp-proxy",
+            "native",
+            "external-mcp"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema",
+        "id",
+        "at",
+        "runtime",
+        "seat",
+        "session",
+        "conversation_id",
+        "run_id",
+        "call_id",
+        "tool",
+        "transport",
+        "enforcement",
+        "snapshot_id",
+        "policy_revision",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "Denials": {
+      "additionalProperties": false,
+      "properties": {
+        "denials": {
+          "items": {
+            "$ref": "#/$defs/Denial"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "denials"
+      ],
+      "type": "object"
+    },
+    "DeskMatch": {
+      "additionalProperties": false,
+      "properties": {
+        "kinds": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "max_urgency": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "min_urgency": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "modes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "preferred": {
+          "type": "string"
+        },
+        "question_open": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sources": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "DeskPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "busy_max": {
+          "type": "integer"
+        },
+        "default": {
+          "type": "string"
+        },
+        "digest_every": {
+          "type": "integer"
+        },
+        "digest_max": {
+          "type": "integer"
+        },
+        "hold_max": {
+          "type": "integer"
+        },
+        "merge_window": {
+          "type": "integer"
+        },
+        "quiet": {
+          "type": "boolean"
+        },
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/DeskRule"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "rules"
+      ],
+      "type": "object"
+    },
+    "DeskRule": {
+      "additionalProperties": false,
+      "properties": {
+        "do": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "when": {
+          "$ref": "#/$defs/DeskMatch"
+        }
+      },
+      "required": [
+        "name",
+        "when",
+        "do"
+      ],
+      "type": "object"
+    },
+    "EffectiveSession": {
+      "additionalProperties": false,
+      "properties": {
+        "ask_gated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ask_gated"
+      ],
+      "type": "object"
+    },
+    "EffectiveSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "tools_restricted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "tools_restricted"
+      ],
+      "type": "object"
+    },
+    "EffectiveTool": {
+      "additionalProperties": false,
+      "properties": {
+        "allowed": {
+          "type": "boolean"
+        },
+        "floor": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "enforced",
+            "denied-on-ask",
+            "advisory"
+          ],
+          "type": "string"
+        },
+        "transport": {
+          "enum": [
+            "mcp-proxy",
+            "native",
+            "external-mcp"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "transport",
+        "allowed",
+        "floor",
+        "status"
+      ],
+      "type": "object"
+    },
+    "Error": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "invalid_request",
+            "unauthorized",
+            "not_found",
+            "stale_revision",
+            "writer_mismatch",
+            "digest_mismatch",
+            "base_unavailable",
+            "unsupported_gate",
+            "scope_unsupported",
+            "payload_too_large",
+            "unavailable"
+          ],
+          "type": "string"
+        },
+        "details": {
+          "additionalProperties": {},
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "schema": {
+          "enum": [
+            "pipeline.error/1"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema",
+        "code",
+        "message",
+        "retryable",
+        "details"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "decision": false,
+            "denial": false,
+            "feedback": false,
+            "from": false,
+            "gap": false,
+            "hello": {
+              "$ref": "#/$defs/Hello"
+            },
+            "policy": false,
+            "reason": false,
+            "to": false,
+            "type": {
+              "const": "hello"
+            }
+          },
+          "required": [
+            "hello"
+          ]
+        },
+        {
+          "properties": {
+            "decision": {
+              "$ref": "#/$defs/Decision"
+            },
+            "denial": false,
+            "feedback": false,
+            "from": false,
+            "gap": false,
+            "hello": false,
+            "policy": false,
+            "reason": false,
+            "to": false,
+            "type": {
+              "const": "decision.created"
+            }
+          },
+          "required": [
+            "decision"
+          ]
+        },
+        {
+          "properties": {
+            "decision": false,
+            "denial": false,
+            "feedback": {
+              "$ref": "#/$defs/Feedback"
+            },
+            "from": false,
+            "gap": false,
+            "hello": false,
+            "policy": false,
+            "reason": false,
+            "to": false,
+            "type": {
+              "const": "feedback.recorded"
+            }
+          },
+          "required": [
+            "feedback"
+          ]
+        },
+        {
+          "properties": {
+            "decision": false,
+            "denial": false,
+            "feedback": false,
+            "from": false,
+            "gap": false,
+            "hello": false,
+            "policy": {
+              "$ref": "#/$defs/Ack"
+            },
+            "reason": false,
+            "to": false,
+            "type": {
+              "const": "policy.applied"
+            }
+          },
+          "required": [
+            "policy"
+          ]
+        },
+        {
+          "properties": {
+            "decision": false,
+            "denial": {
+              "$ref": "#/$defs/Denial"
+            },
+            "feedback": false,
+            "from": false,
+            "gap": false,
+            "hello": false,
+            "policy": false,
+            "reason": false,
+            "to": false,
+            "type": {
+              "const": "denial.recorded"
+            }
+          },
+          "required": [
+            "denial"
+          ]
+        },
+        {
+          "properties": {
+            "decision": false,
+            "denial": false,
+            "feedback": false,
+            "from": false,
+            "gap": {
+              "$ref": "#/$defs/Gap"
+            },
+            "hello": false,
+            "policy": false,
+            "reason": false,
+            "to": false,
+            "type": {
+              "const": "gap"
+            }
+          },
+          "required": [
+            "gap"
+          ]
+        },
+        {
+          "properties": {
+            "decision": false,
+            "denial": false,
+            "feedback": false,
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "gap": false,
+            "hello": false,
+            "policy": false,
+            "reason": {
+              "enum": [
+                "retention"
+              ],
+              "type": "string"
+            },
+            "to": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": {
+              "const": "gap"
+            }
+          },
+          "required": [
+            "reason",
+            "from",
+            "to"
+          ]
+        }
+      ],
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "conversation_id": {
+          "type": "string"
+        },
+        "decision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Decision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "decision_id": {
+          "type": "string"
+        },
+        "denial": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Denial"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "feedback": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Feedback"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "from": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gap": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Gap"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hello": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Hello"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "message_id": {
+          "type": "string"
+        },
+        "policy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ack"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "enum": [
+            "retention"
+          ],
+          "type": "string"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "schema": {
+          "enum": [
+            "pipeline.event/1"
+          ],
+          "type": "string"
+        },
+        "seat": {
+          "type": "string"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "session": {
+          "type": "string"
+        },
+        "to": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": {
+          "enum": [
+            "hello",
+            "decision.created",
+            "feedback.recorded",
+            "policy.applied",
+            "denial.recorded",
+            "gap"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema",
+        "seq",
+        "type",
+        "at"
+      ],
+      "type": "object"
+    },
+    "Facet": {
+      "additionalProperties": false,
+      "properties": {
+        "alts": {
+          "items": {
+            "$ref": "#/$defs/Alternative"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "facet": {
+          "enum": [
+            "kind",
+            "urgency"
+          ],
+          "type": "string"
+        },
+        "gate": {
+          "$ref": "#/$defs/Gate"
+        },
+        "judge": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "p": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "facet",
+        "label",
+        "p",
+        "judge",
+        "alts",
+        "gate"
+      ],
+      "type": "object"
+    },
+    "FacetPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "gate": {
+          "enum": [
+            "off",
+            "shadow",
+            "suggest",
+            "auto"
+          ],
+          "type": "string"
+        },
+        "threshold": {
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "type": "number"
+        }
+      },
+      "required": [
+        "gate",
+        "threshold"
+      ],
+      "type": "object"
+    },
+    "Feedback": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "comment": {
+          "type": "string"
+        },
+        "corrected": {
+          "$ref": "#/$defs/Correction"
+        },
+        "decision_id": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "replayed": {
+          "type": "boolean"
+        },
+        "schema": {
+          "enum": [
+            "pipeline.feedback/1"
+          ],
+          "type": "string"
+        },
+        "scope": {
+          "enum": [
+            "log-only"
+          ],
+          "type": "string"
+        },
+        "verdict": {
+          "enum": [
+            "right",
+            "wrong"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema",
+        "id",
+        "decision_id",
+        "at",
+        "actor",
+        "verdict",
+        "reasons",
+        "corrected",
+        "comment",
+        "scope",
+        "replayed"
+      ],
+      "type": "object"
+    },
+    "FeedbackAgreement": {
+      "additionalProperties": false,
+      "properties": {
+        "broke": {
+          "type": "integer"
+        },
+        "fixed": {
+          "type": "integer"
+        },
+        "still_right": {
+          "type": "integer"
+        },
+        "still_wrong": {
+          "type": "integer"
+        },
+        "with_feedback": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "with_feedback",
+        "fixed",
+        "broke",
+        "still_wrong",
+        "still_right"
+      ],
+      "type": "object"
+    },
+    "FeedbackRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "client_request_id": {
+          "type": "string"
+        },
+        "comment": {
+          "type": "string"
+        },
+        "corrected": {
+          "$ref": "#/$defs/Correction"
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "scope": {
+          "enum": [
+            "log-only"
+          ],
+          "type": "string"
+        },
+        "verdict": {
+          "enum": [
+            "right",
+            "wrong"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "client_request_id",
+        "verdict",
+        "reasons",
+        "corrected",
+        "comment",
+        "scope"
+      ],
+      "type": "object"
+    },
+    "Gap": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "message_id": {
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "overload",
+            "oversize",
+            "store_error",
+            "off",
+            "tainted"
+          ],
+          "type": "string"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "schema": {
+          "enum": [
+            "pipeline.gap/1"
+          ],
+          "type": "string"
+        },
+        "seat": {
+          "type": "string"
+        },
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema",
+        "id",
+        "at",
+        "seat",
+        "session",
+        "run_id",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "Gate": {
+      "additionalProperties": false,
+      "properties": {
+        "gate": {
+          "enum": [
+            "off",
+            "shadow",
+            "suggest",
+            "auto"
+          ],
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "record",
+            "suggest",
+            "apply"
+          ],
+          "type": "string"
+        },
+        "threshold": {
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "type": "number"
+        }
+      },
+      "required": [
+        "gate",
+        "outcome",
+        "threshold"
+      ],
+      "type": "object"
+    },
+    "Hello": {
+      "additionalProperties": false,
+      "properties": {
+        "head": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "instance": {
+          "type": "string"
+        },
+        "policy_digest": {
+          "type": "string"
+        },
+        "policy_revision": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "head",
+        "policy_revision",
+        "policy_digest",
+        "instance"
+      ],
+      "type": "object"
+    },
+    "HostSync": {
+      "additionalProperties": false,
+      "properties": {
+        "applied_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "applied_revision": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "host": {
+          "type": "string"
+        },
+        "last_attempt_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "next_attempt_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "saved_revision": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "state": {
+          "enum": [
+            "in_sync",
+            "pending",
+            "unreachable",
+            "rejected",
+            "unsupported"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "host",
+        "saved_revision",
+        "applied_revision",
+        "applied_at",
+        "state",
+        "last_error",
+        "last_attempt_at",
+        "next_attempt_at"
+      ],
+      "type": "object"
+    },
+    "Origin": {
+      "additionalProperties": false,
+      "properties": {
+        "decision_id": {
+          "type": "string"
+        },
+        "feedback_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "decision_id",
+        "feedback_id"
+      ],
+      "type": "object"
+    },
+    "Outcome": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "now",
+            "merge",
+            "hold",
+            "digest",
+            "file"
+          ],
+          "type": "string"
+        },
+        "release": {
+          "type": "string"
+        },
+        "topic": {
+          "type": "string"
+        },
+        "transform": {
+          "enum": [
+            "none",
+            "card",
+            "summary"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "transform",
+        "topic",
+        "release"
+      ],
+      "type": "object"
+    },
+    "Output": {
+      "additionalProperties": false,
+      "properties": {
+        "chars": {
+          "type": "integer"
+        },
+        "excerpt": {
+          "maxLength": 280,
+          "type": "string"
+        },
+        "kind_hint": {
+          "enum": [
+            "assistant_text",
+            "approval",
+            "error",
+            "question",
+            "card"
+          ],
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "tool_calls": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "excerpt",
+        "chars",
+        "sha256",
+        "tool_calls",
+        "kind_hint"
+      ],
+      "type": "object"
+    },
+    "PatchOp": {
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "delivery_rule": {
+              "$ref": "#/$defs/DeskRule"
+            },
+            "index": {
+              "type": "integer"
+            },
+            "op": {
+              "const": "add_delivery_rule"
+            }
+          },
+          "required": [
+            "op",
+            "index",
+            "delivery_rule"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "index": {
+              "type": "integer"
+            },
+            "op": {
+              "const": "add_owner_rule"
+            },
+            "rule": {
+              "$ref": "#/$defs/ClassRule"
+            }
+          },
+          "required": [
+            "op",
+            "index",
+            "rule"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "op": {
+              "const": "remove_delivery_rule"
+            }
+          },
+          "required": [
+            "op",
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "remove_owner_rule"
+            },
+            "rule_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "rule_id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "facet": {
+              "enum": [
+                "kind",
+                "urgency"
+              ],
+              "type": "string"
+            },
+            "op": {
+              "const": "set_facet"
+            },
+            "policy": {
+              "$ref": "#/$defs/FacetPolicy"
+            }
+          },
+          "required": [
+            "op",
+            "facet",
+            "policy"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "update_owner_rule"
+            },
+            "rule": {
+              "$ref": "#/$defs/ClassRule"
+            },
+            "rule_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "rule_id",
+            "rule"
+          ],
+          "type": "object"
+        }
+      ],
+      "properties": {
+        "delivery_rule": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DeskRule"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "facet": {
+          "enum": [
+            "kind",
+            "urgency"
+          ],
+          "type": "string"
+        },
+        "index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "add_owner_rule",
+            "update_owner_rule",
+            "remove_owner_rule",
+            "set_facet",
+            "add_delivery_rule",
+            "remove_delivery_rule"
+          ],
+          "type": "string"
+        },
+        "policy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FacetPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rule": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ClassRule"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rule_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "type": "object"
+    },
+    "PolicyBundle": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "delivery": {
+          "$ref": "#/$defs/Delivery"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "facets": {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/FacetPolicy"
+            },
+            "urgency": {
+              "$ref": "#/$defs/FacetPolicy"
+            }
+          },
+          "required": [
+            "kind",
+            "urgency"
+          ],
+          "type": "object"
+        },
+        "floor": {
+          "items": {
+            "maxLength": 512,
+            "minLength": 1,
+            "pattern": "^[^*?\\[\\u0000\\r\\n]+$",
+            "type": "string"
+          },
+          "maxItems": 4096,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "mode": {
+          "enum": [
+            "off",
+            "shadow"
+          ],
+          "type": "string"
+        },
+        "owner_rules": {
+          "items": {
+            "$ref": "#/$defs/ClassRule"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "revision": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "schema": {
+          "enum": [
+            "pipeline.policy/1"
+          ],
+          "type": "string"
+        },
+        "scopes": {
+          "items": {
+            "$ref": "#/$defs/ScopedSnapshot"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "writer": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema",
+        "writer",
+        "revision",
+        "created_at",
+        "digest",
+        "mode",
+        "facets",
+        "delivery",
+        "owner_rules",
+        "floor",
+        "scopes"
+      ],
+      "type": "object"
+    },
+    "PolicyEffective": {
+      "additionalProperties": false,
+      "properties": {
+        "applied_revision": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "limits": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "schema": {
+          "enum": [
+            "pipeline.effective/1"
+          ],
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "session": {
+          "$ref": "#/$defs/EffectiveSession"
+        },
+        "snapshot": {
+          "$ref": "#/$defs/EffectiveSnapshot"
+        },
+        "tools": {
+          "items": {
+            "$ref": "#/$defs/EffectiveTool"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "schema",
+        "applied_revision",
+        "scope",
+        "snapshot",
+        "session",
+        "tools",
+        "limits"
+      ],
+      "type": "object"
+    },
+    "PolicyState": {
+      "additionalProperties": false,
+      "properties": {
+        "applied_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "applied_digest": {
+          "type": "string"
+        },
+        "applied_revision": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "bundle": {
+          "$ref": "#/$defs/PolicyBundle"
+        },
+        "schema": {
+          "enum": [
+            "pipeline.policy/1"
+          ],
+          "type": "string"
+        },
+        "writer": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema",
+        "writer",
+        "applied_revision",
+        "applied_digest",
+        "applied_at",
+        "bundle"
+      ],
+      "type": "object"
+    },
+    "PolicySync": {
+      "additionalProperties": false,
+      "properties": {
+        "hosts": {
+          "items": {
+            "$ref": "#/$defs/HostSync"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "schema": {
+          "enum": [
+            "pipeline.policy.sync/1"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema",
+        "hosts"
+      ],
+      "type": "object"
+    },
+    "ReplayConfidence": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "heuristic_rule_confidence"
+          ],
+          "type": "string"
+        },
+        "mean_after": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "mean_before": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "mean_before",
+        "mean_after"
+      ],
+      "type": "object"
+    },
+    "ReplayFocus": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "$ref": "#/$defs/ReplayOutcome"
+        },
+        "before": {
+          "$ref": "#/$defs/ReplayOutcome"
+        },
+        "changed": {
+          "type": "boolean"
+        },
+        "decision_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "decision_id",
+        "before",
+        "after",
+        "changed"
+      ],
+      "type": "object"
+    },
+    "ReplayOmission": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason",
+        "count"
+      ],
+      "type": "object"
+    },
+    "ReplayOutcome": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "now",
+            "merge",
+            "hold",
+            "digest",
+            "file"
+          ],
+          "type": "string"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "kind": {
+          "enum": [
+            "result",
+            "failure",
+            "question",
+            "progress",
+            "notice"
+          ],
+          "type": "string"
+        },
+        "urgency": {
+          "enum": [
+            "low",
+            "normal",
+            "high",
+            "critical"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "urgency",
+        "action",
+        "confidence"
+      ],
+      "type": "object"
+    },
+    "ReplayOutcomes": {
+      "additionalProperties": false,
+      "properties": {
+        "changed": {
+          "type": "integer"
+        },
+        "transitions": {
+          "items": {
+            "$ref": "#/$defs/Transition"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "unchanged": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "unchanged",
+        "changed",
+        "transitions"
+      ],
+      "type": "object"
+    },
+    "ReplayReport": {
+      "additionalProperties": false,
+      "properties": {
+        "after_digest": {
+          "type": "string"
+        },
+        "base": {
+          "$ref": "#/$defs/Base"
+        },
+        "baseline_drift": {
+          "$ref": "#/$defs/BaselineDrift"
+        },
+        "candidate_digest": {
+          "type": "string"
+        },
+        "confidence": {
+          "$ref": "#/$defs/ReplayConfidence"
+        },
+        "decider": {
+          "$ref": "#/$defs/Basis"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "feedback_agreement": {
+          "$ref": "#/$defs/FeedbackAgreement"
+        },
+        "focus": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReplayFocus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "must_surface_violations": {
+          "type": "integer"
+        },
+        "outcomes": {
+          "$ref": "#/$defs/ReplayOutcomes"
+        },
+        "sample": {
+          "items": {
+            "$ref": "#/$defs/ReplaySample"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "schema": {
+          "enum": [
+            "pipeline.replay/1"
+          ],
+          "type": "string"
+        },
+        "window": {
+          "$ref": "#/$defs/ReplayWindow"
+        }
+      },
+      "required": [
+        "schema",
+        "id",
+        "digest",
+        "base",
+        "candidate_digest",
+        "after_digest",
+        "decider",
+        "window",
+        "baseline_drift",
+        "focus",
+        "outcomes",
+        "feedback_agreement",
+        "confidence",
+        "must_surface_violations",
+        "sample"
+      ],
+      "type": "object"
+    },
+    "ReplayRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "$ref": "#/$defs/Base"
+        },
+        "focus_decision_id": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "ops": {
+          "items": {
+            "$ref": "#/$defs/PatchOp"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "base",
+        "ops"
+      ],
+      "type": "object"
+    },
+    "ReplaySample": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "type": "string"
+        },
+        "before": {
+          "type": "string"
+        },
+        "decision_id": {
+          "type": "string"
+        },
+        "feedback": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "decision_id",
+        "before",
+        "after",
+        "feedback"
+      ],
+      "type": "object"
+    },
+    "ReplayWindow": {
+      "additionalProperties": false,
+      "properties": {
+        "considered": {
+          "type": "integer"
+        },
+        "from_sequence": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "not_replayable": {
+          "items": {
+            "$ref": "#/$defs/ReplayOmission"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "replayable": {
+          "type": "integer"
+        },
+        "requested": {
+          "type": "integer"
+        },
+        "to_sequence": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "requested",
+        "considered",
+        "replayable",
+        "not_replayable",
+        "from_sequence",
+        "to_sequence"
+      ],
+      "type": "object"
+    },
+    "Scope": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "default",
+            "seat",
+            "session"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "ScopedSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "snapshot": {
+          "$ref": "#/$defs/ContextSnapshot"
+        },
+        "valid_until": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "scope",
+        "snapshot"
+      ],
+      "type": "object"
+    },
+    "SnapshotSource": {
+      "additionalProperties": false,
+      "properties": {
+        "layer": {
+          "enum": [
+            "default",
+            "module",
+            "app",
+            "owner"
+          ],
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "pin_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "layer"
+      ],
+      "type": "object"
+    },
+    "Subject": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "message",
+            "approval",
+            "error",
+            "card"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "key"
+      ],
+      "type": "object"
+    },
+    "Transition": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "count"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/hollis-labs/libs/agent/pipeline/schema/pipeline.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}
