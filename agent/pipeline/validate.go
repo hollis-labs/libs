@@ -280,6 +280,12 @@ func (d Decision) Validate() error {
 			return invalid("duplicate facet")
 		}
 		seen[f.Facet] = true
+		if f.Gate.Gate != "off" && f.Gate.Gate != "shadow" {
+			return problem("unsupported_gate", "shadow decisions require off or shadow facet gates", nil)
+		}
+		if f.Gate.Outcome != "record" {
+			return invalid("shadow decision facets can only record")
+		}
 		if !probability(f.P) || !probability(f.Gate.Threshold) || f.Gate.Threshold == 0 {
 			return invalid("invalid facet probability or threshold")
 		}

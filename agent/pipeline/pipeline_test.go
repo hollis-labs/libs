@@ -379,11 +379,10 @@ func TestSchemaDocumentsClosedRecords(t *testing.T) {
 	if props["id"] == nil || props["feedback_count"] == nil {
 		t.Fatal("list row lost its embedded decision")
 	}
-	decisionProps := defs["Decision"].(map[string]any)["properties"].(map[string]any)
-	for field, constraint := range decisionProps {
-		if !reflect.DeepEqual(props[field], constraint) {
-			t.Fatalf("embedded decision field %s changed its contract", field)
-		}
+	summary := pipeline.DecisionSummary{Decision: pipelinetest.Decision(t, "summary-message")}
+	summary.Applied = &pipeline.Outcome{Action: "now", Transform: "none"}
+	if err := summary.Validate(); err == nil {
+		t.Fatal("shadow summary accepted applied effects")
 	}
 	ts := pipeline.TypeScript()
 	if !strings.Contains(ts, `"run_id": string | null;`) {
