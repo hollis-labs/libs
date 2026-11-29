@@ -1,0 +1,52 @@
+{
+  "schema": "pipeline.replay/1",
+  "id": "replay-fixture",
+  "digest": "sha256:7fb7a3615ed06b2fd63a33b6eb1c8ded7d80fdeb74c2e772569400cc0ae61292",
+  "base": {
+    "revision": 19,
+    "digest": "sha256:8839b3cbccc5c7964636bd273586c674c22f6b4c2679d0e73d9864ecac0fea36"
+  },
+  "candidate_digest": "sha256:a5f98edce2b19600dfbcb1c7930198fe0b1c01a4b19480e80521d5980fccb784",
+  "after_digest": "sha256:eff4ee3aca966a004911d9ad6aabbc3516bf744ae62f4addb809ce21f0b6967d",
+  "decider": {
+    "classifier": "rules/1",
+    "delivery": "desk@v0.1.0",
+    "steer": "v0.2.0"
+  },
+  "window": {
+    "requested": 200,
+    "considered": 2,
+    "replayable": 1,
+    "not_replayable": [
+      {
+        "reason": "text_unavailable",
+        "count": 1
+      }
+    ],
+    "from_sequence": 10,
+    "to_sequence": 11
+  },
+  "baseline_drift": {
+    "mismatches": 0
+  },
+  "focus": null,
+  "outcomes": {
+    "unchanged": 1,
+    "changed": 0,
+    "transitions": []
+  },
+  "feedback_agreement": {
+    "with_feedback": 0,
+    "fixed": 0,
+    "broke": 0,
+    "still_wrong": 0,
+    "still_right": 0
+  },
+  "confidence": {
+    "kind": "heuristic_rule_confidence",
+    "mean_before": 0.7,
+    "mean_after": 0.7
+  },
+  "must_surface_violations": 0,
+  "sample": []
+}

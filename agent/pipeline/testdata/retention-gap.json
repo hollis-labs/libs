@@ -1,0 +1,9 @@
+{
+  "schema": "pipeline.event/1",
+  "seq": 10,
+  "type": "gap",
+  "at": "2026-01-02T03:04:05Z",
+  "from": 8,
+  "to": 10,
+  "reason": "retention"
+}
