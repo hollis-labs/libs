@@ -34,7 +34,7 @@ Add `SessionLoader`, `SessionResumer`, `SessionLister`, `SessionCloser`,
 the server advertises and serves them. `session/cancel` cancels `Prompt`'s
 context, and the server always answers a cancelled turn with
 `stopReason: "cancelled"`. A prompt sent during a turn is held and runs after
-it. `session/resume` honours `replayFrom` (a v2 field) on a v1 connection only
+it; a `session/cancel` or `session/close` answers held prompts `-32800`. `session/resume` honours `replayFrom` (a v2 field) on a v1 connection only
 when `ServerOptions.ResumeReplay` advertises it. Extensions go in `ServerOptions.CapabilityMeta`
 under reverse-DNS keys; their `_`-prefixed methods go through
 `ExtensionHandler`.

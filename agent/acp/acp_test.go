@@ -245,7 +245,7 @@ func TestCancelEndsTurnAndPendingPermission(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 	// A second prompt during the turn is held, not rejected (v2 forbids
-	// rejecting it), and runs once the turn ends.
+	// rejecting it); the cancel that follows it drops it with -32800.
 	second, err := c.Conn().Send(acp.MethodSessionPrompt, acp.PromptRequest{SessionID: sess.SessionID, Prompt: []acp.ContentBlock{acp.TextBlock("x")}})
 	if err != nil {
 		t.Fatal(err)
@@ -257,8 +257,8 @@ func TestCancelEndsTurnAndPendingPermission(t *testing.T) {
 		t.Errorf("cancelled turn stopReason = %q", resp.StopReason)
 	}
 	var held acp.PromptResponse
-	if err := second.Wait(cx, &held); err != nil || held.StopReason != acp.StopEndTurn {
-		t.Errorf("held second prompt = %+v, %v", held, err)
+	if err := second.Wait(cx, &held); !isCode(err, acp.CodeRequestCancelled) {
+		t.Errorf("held second prompt = %+v, %v; want -32800", held, err)
 	}
 
 	// A turn waiting on a permission answer: cancel ends it too.
@@ -596,7 +596,11 @@ func TestResumeReplayAdvertised(t *testing.T) {
 
 // Prompts sent while a turn runs are held and run one at a time, in wire
 // order; session/close answers the ones still held with -32002.
-func TestHeldPromptsRunInWireOrder(t *testing.T) {
+// promptConn opens a session on EchoServer and returns the client, the
+// handler, the session id and a function that sends one prompt without
+// waiting for its answer.
+func promptConn(t *testing.T) (*acp.ClientConn, *client, string, func(string) *acp.Pending) {
+	t.Helper()
 	h := &client{}
 	c := pipe(t, acptest.NewEchoServer(t.TempDir()), h, acp.ConnOptions{})
 	cx := ctx(t)
@@ -614,50 +618,148 @@ func TestHeldPromptsRunInWireOrder(t *testing.T) {
 		}
 		return p
 	}
-	long := prompt(acptest.PromptLong)
-	for len(h.take()) == 0 {
-		time.Sleep(time.Millisecond)
-	}
-	var held []*acp.Pending
-	for _, text := range []string{"a", "b", "c", "d", "e"} {
-		held = append(held, prompt(text))
-	}
-	if err := c.Cancel(cx, sess.SessionID); err != nil {
-		t.Fatal(err)
-	}
-	var resp acp.PromptResponse
-	if err := long.Wait(cx, &resp); err != nil || resp.StopReason != acp.StopCancelled {
-		t.Fatalf("long turn = %+v, %v", resp, err)
-	}
-	for _, p := range held {
-		if err := p.Wait(cx, &resp); err != nil || resp.StopReason != acp.StopEndTurn {
-			t.Fatalf("held prompt = %+v, %v", resp, err)
-		}
-	}
+	return c, h, sess.SessionID, prompt
+}
+
+// echoed is the text of the echo turns in ns, in order.
+func echoed(ns []acp.SessionNotification) string {
 	var order []string
-	for _, n := range h.take() {
+	for _, n := range ns {
 		if n.Update.Kind == acp.UpdateAgentMessageChunk && n.Update.Content.Text != "echo: " {
 			order = append(order, n.Update.Content.Text)
 		}
 	}
-	if got := strings.Join(order, ""); got != "abcde" {
-		t.Errorf("held prompts ran in order %q, want abcde", got)
-	}
+	return strings.Join(order, "")
+}
 
-	// Close with a turn running and one held: the held one finds the
-	// session gone.
-	long = prompt(acptest.PromptLong)
+// waitTurn waits until the running turn has sent an update.
+func waitTurn(h *client) {
 	for len(h.take()) == 0 {
 		time.Sleep(time.Millisecond)
 	}
-	last := prompt("f")
-	if err := c.CloseSession(cx, sess.SessionID); err != nil {
+}
+
+func TestHeldPromptsRunInWireOrder(t *testing.T) {
+	_, h, _, prompt := promptConn(t)
+	cx := ctx(t)
+	var sent []*acp.Pending
+	for _, text := range []string{"a", "b", "c", "d", "e"} {
+		sent = append(sent, prompt(text))
+	}
+	var resp acp.PromptResponse
+	for _, p := range sent {
+		if err := p.Wait(cx, &resp); err != nil || resp.StopReason != acp.StopEndTurn {
+			t.Fatalf("held prompt = %+v, %v", resp, err)
+		}
+	}
+	if got := echoed(h.take()); got != "abcde" {
+		t.Errorf("held prompts ran in order %q, want abcde", got)
+	}
+}
+
+// A session/cancel covers the running turn and every prompt held behind it:
+// the turn answers "cancelled", the held prompts -32800 without running.
+func TestCancelDropsHeldPrompts(t *testing.T) {
+	c, h, id, prompt := promptConn(t)
+	cx := ctx(t)
+	long := prompt(acptest.PromptLong)
+	waitTurn(h)
+	held := []*acp.Pending{prompt("b"), prompt(acptest.PromptLong), prompt("c")}
+	if err := c.Cancel(cx, id); err != nil {
 		t.Fatal(err)
 	}
+	var resp acp.PromptResponse
 	if err := long.Wait(cx, &resp); err != nil || resp.StopReason != acp.StopCancelled {
-		t.Errorf("long turn at close = %+v, %v", resp, err)
+		t.Fatalf("running turn = %+v, %v", resp, err)
 	}
-	if err := last.Wait(cx, &resp); !isCode(err, acp.CodeResourceNotFound) {
-		t.Errorf("held prompt at close = %+v, %v", resp, err)
+	for _, p := range held {
+		wc, cancel := context.WithTimeout(cx, 5*time.Second)
+		err := p.Wait(wc, &resp)
+		cancel()
+		if !isCode(err, acp.CodeRequestCancelled) {
+			t.Errorf("held prompt after session/cancel = %+v, %v; want -32800", resp, err)
+		}
+	}
+	// A prompt after the cancel is not covered by it, and runs.
+	if err := prompt("z").Wait(cx, &resp); err != nil || resp.StopReason != acp.StopEndTurn {
+		t.Fatalf("prompt after cancel = %+v, %v", resp, err)
+	}
+	if got := echoed(h.take()); got != "z" {
+		t.Errorf("turns that ran = %q, want only z", got)
+	}
+}
+
+// A session/cancel sent right after its prompt, before the prompt's turn has
+// begun, still cancels it: the prompt answers "cancelled" and never ends its
+// turn normally. Run with -count=200 -race.
+func TestCancelRightAfterPrompt(t *testing.T) {
+	for i := 0; i < 10; i++ {
+		c, _, id, prompt := promptConn(t)
+		cx := ctx(t)
+		p := prompt(acptest.PromptLong)
+		if err := c.Cancel(cx, id); err != nil {
+			t.Fatal(err)
+		}
+		wc, cancel := context.WithTimeout(cx, 5*time.Second)
+		var resp acp.PromptResponse
+		err := p.Wait(wc, &resp)
+		cancel()
+		if err != nil || resp.StopReason != acp.StopCancelled {
+			t.Fatalf("prompt cancelled right after it was sent = %+v, %v; want cancelled", resp, err)
+		}
+		_ = c.Close()
+	}
+}
+
+// A session/cancel read right after a held prompt, with no pause between
+// them, still covers it.
+func TestCancelRightAfterHeldPrompt(t *testing.T) {
+	c, h, id, prompt := promptConn(t)
+	cx := ctx(t)
+	long := prompt(acptest.PromptLong)
+	waitTurn(h)
+	held := prompt(acptest.PromptLong)
+	if err := c.Cancel(cx, id); err != nil {
+		t.Fatal(err)
+	}
+	var resp acp.PromptResponse
+	if err := long.Wait(cx, &resp); err != nil || resp.StopReason != acp.StopCancelled {
+		t.Fatalf("running turn = %+v, %v", resp, err)
+	}
+	wc, cancel := context.WithTimeout(cx, 5*time.Second)
+	defer cancel()
+	if err := held.Wait(wc, &resp); !isCode(err, acp.CodeRequestCancelled) {
+		t.Errorf("held prompt received before session/cancel = %+v, %v; want -32800", resp, err)
+	}
+}
+
+// session/close cancels the running turn, answers the prompts held behind it
+// -32800, and a prompt after it finds the session gone.
+func TestCloseDropsHeldPrompts(t *testing.T) {
+	c, h, id, prompt := promptConn(t)
+	cx := ctx(t)
+	long := prompt(acptest.PromptLong)
+	waitTurn(h)
+	held := []*acp.Pending{prompt("f"), prompt(acptest.PromptLong)}
+	if err := c.CloseSession(cx, id); err != nil {
+		t.Fatal(err)
+	}
+	var resp acp.PromptResponse
+	if err := long.Wait(cx, &resp); err != nil || resp.StopReason != acp.StopCancelled {
+		t.Errorf("running turn at close = %+v, %v", resp, err)
+	}
+	for _, p := range held {
+		wc, cancel := context.WithTimeout(cx, 5*time.Second)
+		err := p.Wait(wc, &resp)
+		cancel()
+		if !isCode(err, acp.CodeRequestCancelled) {
+			t.Errorf("held prompt at close = %+v, %v; want -32800", resp, err)
+		}
+	}
+	if err := prompt("g").Wait(cx, &resp); !isCode(err, acp.CodeResourceNotFound) {
+		t.Errorf("prompt after close = %+v, %v; want -32002", resp, err)
+	}
+	if got := echoed(h.take()); got != "" {
+		t.Errorf("turns that ran = %q, want none", got)
 	}
 }

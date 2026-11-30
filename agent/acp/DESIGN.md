@@ -61,8 +61,19 @@ plugs into `ServerOptions.CapabilityMeta` and `ExtensionHandler`).
   because work is active, and holds it and inserts it in arrival order.
   `Server` does the latter on v1 too: a prompt during a turn waits and runs
   after it, in wire order (queued on the reading goroutine, before the
-  request's own goroutine starts). `session/cancel` cancels only the running
-  turn. `session/close` cancels it and answers held prompts with `-32002`.
+  request's own goroutine starts).
+- **`session/cancel` covers every prompt received before it.** It is handled
+  on the reading goroutine too, so the queue holds exactly the prompts that
+  came before it. The head prompt is cancelled whether or not its turn has
+  begun: a running turn's context is cancelled, and a turn not yet begun
+  answers `stopReason: "cancelled"` without calling the agent. That is v1's
+  MUST for a cancelled prompt, and it closes the gap between a prompt being
+  read and its turn starting. Held prompts are answered `-32800` without
+  running, as v2 says. v1 has no held prompts (a v1 client waits for the
+  turn to end), so the two do not disagree. `session/close` does the same,
+  and a prompt that arrives after it gets `-32002`. A prompt for a session
+  attached after the prompt was read (a load or resume answered meanwhile)
+  is queued when its handler runs, not in wire order.
 - **Errors.** An unknown or inactive session is `-32002` with
   `data.sessionId` (`ErrUnknownSession`), as v1 says it SHOULD be.
 - **Not served: `$/cancel_request`.** v1's optional request cancellation is

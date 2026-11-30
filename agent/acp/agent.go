@@ -375,7 +375,9 @@ func (ac *agentConn) HandleRequest(ctx context.Context, method string, params js
 		}
 		if t == nil {
 			// The session was not there when the prompt arrived; it may have
-			// been attached since (a load or resume answered meanwhile).
+			// been attached since (a load or resume answered meanwhile). Such
+			// a prompt is queued now, not in wire order, so a session/cancel
+			// read before this point does not cover it.
 			s, err := ac.session(req.SessionID)
 			if err != nil {
 				return nil, err
@@ -501,14 +503,21 @@ type Session struct {
 	turn   context.CancelFunc
 	cancel bool      // the current turn was cancelled by the client
 	queue  []*ticket // admitted prompts in wire order; queue[0] may run
-	closed bool      // session/close: held prompts find the session gone
+	closed bool      // session/close: later prompts find the session gone
 }
 
 // ticket is one prompt's place in its session's queue.
 type ticket struct {
 	s     *Session
-	ready chan struct{} // closed when the ticket reaches the head
+	ready chan struct{} // closed when the ticket reaches the head or is dropped
 	woken bool
+	// cancelled: a session/cancel or session/close came after the prompt, at
+	// the head of the queue, before its turn began. It answers "cancelled"
+	// without running.
+	cancelled bool
+	// dropped: a session/cancel or session/close came after the prompt while
+	// it was held behind another. It answers -32800 without running.
+	dropped bool
 }
 
 // ID is the session id.
@@ -630,28 +639,42 @@ func (s *Session) dequeue(t *ticket) {
 	}
 }
 
-// close cancels the turn in progress and wakes every held prompt, which then
-// answers that the session is gone.
+// close cancels as session/cancel does; prompts that arrive after it find the
+// session gone.
 func (s *Session) close() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.closed = true
-	if s.turn != nil {
-		s.cancel = true
-		s.turn()
-	}
-	for _, t := range s.queue {
-		t.wake()
-	}
+	s.cancelLocked()
 }
 
+// cancelTurn handles session/cancel. It runs on the reading goroutine, as
+// admit does, so the queue holds exactly the prompts that came before it.
 func (s *Session) cancelTurn() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.cancelLocked()
+}
+
+// cancelLocked cancels the head prompt, running or not, and drops every held
+// prompt; s.mu is held. Dropped prompts leave the queue now, so a prompt sent
+// after the cancel waits only for the head.
+func (s *Session) cancelLocked() {
 	if s.turn != nil {
 		s.cancel = true
 		s.turn()
 	}
+	if len(s.queue) == 0 {
+		return
+	}
+	if s.turn == nil {
+		s.queue[0].cancelled = true
+	}
+	for _, t := range s.queue[1:] {
+		t.dropped = true
+		t.wake()
+	}
+	s.queue = s.queue[:1]
 }
 
 func (s *Session) prompt(ctx context.Context, t *ticket, req PromptRequest) (any, error) {
@@ -664,7 +687,14 @@ func (s *Session) prompt(ctx context.Context, t *ticket, req PromptRequest) (any
 	turnCtx, stop := context.WithCancel(ctx)
 	defer stop()
 	s.mu.Lock()
-	if s.closed {
+	switch {
+	case t.dropped:
+		s.mu.Unlock()
+		return nil, NewError(CodeRequestCancelled, "prompt dropped by session/cancel or session/close")
+	case t.cancelled:
+		s.mu.Unlock()
+		return PromptResponse{StopReason: StopCancelled}, nil
+	case s.closed:
 		s.mu.Unlock()
 		return nil, ErrUnknownSession(s.id)
 	}
