@@ -1,0 +1,66 @@
+package content
+
+import "testing"
+
+// Ported from the Fragments Engine domain package (media_test.go).
+
+func TestStableMediaAssetIDUsesPositionIndependentIdentityPrecedence(t *testing.T) {
+	providerA, _ := StableMediaAssetID("capture", "youtube", "video-1", "client:0", "https://one.example/signed")
+	providerB, _ := StableMediaAssetID("capture", "youtube", "video-1", "client:9", "https://two.example/rotated")
+	if providerA != providerB {
+		t.Fatal("provider media ID must outrank locator and positional client key")
+	}
+
+	locatorA, _ := StableMediaAssetID("capture", "web", "", "generic:image:0", "https://cdn.example/image.jpg")
+	locatorB, _ := StableMediaAssetID("capture", "web", "", "generic:image:7", "https://cdn.example/image.jpg")
+	if locatorA != locatorB {
+		t.Fatal("stable source locator must outrank positional client key")
+	}
+
+	fallbackA, _ := StableMediaAssetID("capture", "web", "", "client-stable-a", "")
+	fallbackB, _ := StableMediaAssetID("capture", "web", "", "client-stable-b", "")
+	if fallbackA == fallbackB {
+		t.Fatal("source/client key must distinguish assets when stronger identity is absent")
+	}
+}
+
+func TestStableMediaAssetIDExcludesKindAndOrder(t *testing.T) {
+	image, _ := StableMediaAssetID("capture", "provider", "media-1", "client:0", "")
+	video, _ := StableMediaAssetID("capture", "provider", "media-1", "client:99", "")
+	if image != video {
+		t.Fatal("logical asset identity unexpectedly depends on classification or position")
+	}
+}
+
+func TestContentDigestNormalized(t *testing.T) {
+	d := DigestBytes([]byte("x"))
+	got, err := ContentDigest{Algorithm: "SHA-256", Value: "  " + d.Value + " "}.Normalized()
+	if err != nil || got != d {
+		t.Fatalf("got %+v, %v; want %+v", got, err, d)
+	}
+	if _, err := (ContentDigest{Algorithm: "md5", Value: d.Value}).Normalized(); err == nil {
+		t.Fatal("non-sha256 accepted")
+	}
+	if _, err := (ContentDigest{Algorithm: "sha256", Value: "abc"}).Normalized(); err == nil {
+		t.Fatal("short value accepted")
+	}
+	if !(ContentDigest{}).Empty() || d.Empty() {
+		t.Fatal("Empty wrong")
+	}
+}
+
+func TestMediaKindAndRoleClosedSets(t *testing.T) {
+	for _, k := range []MediaKind{MediaImage, MediaVideo, MediaAudio, MediaDocument, MediaTimedText, MediaOther} {
+		if !k.Valid() {
+			t.Fatalf("%q rejected", k)
+		}
+	}
+	if MediaKind("gif").Valid() || AttachmentRole("banner").Valid() {
+		t.Fatal("unknown value accepted")
+	}
+	for _, r := range []AttachmentRole{AttachmentPrimary, AttachmentGalleryItem, AttachmentHero, AttachmentInline, AttachmentPoster, AttachmentTranscript, AttachmentOther} {
+		if !r.Valid() {
+			t.Fatalf("%q rejected", r)
+		}
+	}
+}
