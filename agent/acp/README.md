@@ -1,0 +1,44 @@
+# acp
+
+`github.com/hollis-labs/libs/agent/acp` speaks the
+[Agent Client Protocol](https://agentclientprotocol.com) in both roles over
+one set of wire types. It targets ACP v1 and carries v2's resume
+(`session/resume` with `replayFrom`) so agents written now keep their shape
+when v2 settles. The core package uses only the standard library.
+
+| Package | What it is |
+| --- | --- |
+| `acp` | Wire types, the frame `Transport` (stdio now, WebSocket later), a symmetric JSON-RPC `Conn`, the agent side (`Server`) and the client side (`ClientConn`). |
+| `acp/acptest` | `EchoAgent`, a fake agent that keeps its sessions on disk, and `Main`, which runs it (and a stdio tap) from a test binary. |
+
+## An agent
+
+```go
+type agent struct{}
+
+func (agent) NewSession(ctx context.Context, req acp.NewSessionRequest) (acp.NewSessionResponse, error) {
+	return acp.NewSessionResponse{SessionID: newID()}, nil // req.Cwd, req.MCPServers
+}
+
+func (agent) Prompt(ctx context.Context, s *acp.Session, req acp.PromptRequest) (acp.PromptResponse, error) {
+	_ = s.Update(ctx, acp.AgentText("hello"))
+	return acp.PromptResponse{StopReason: acp.StopEndTurn}, nil
+}
+
+srv := acp.NewServer(agent{}, acp.ServerOptions{Info: &acp.Implementation{Name: "my-agent"}})
+err := srv.Serve(ctx, acp.NewStdioTransport(os.Stdin, os.Stdout))
+```
+
+Add `SessionLoader`, `SessionResumer`, `SessionLister`, `SessionCloser`,
+`ModeSetter`, `ConfigOptionSetter`, `Authenticator` or `ExtensionHandler` and
+the server advertises and serves them. `session/cancel` cancels `Prompt`'s
+context, and the server always answers a cancelled turn with
+`stopReason: "cancelled"`. Extensions go in `ServerOptions.CapabilityMeta`
+under reverse-DNS keys; their `_`-prefixed methods go through
+`ExtensionHandler`.
+
+## Design
+
+See [DESIGN.md](DESIGN.md). It covers why JSON-RPC is hand-rolled rather than
+built on `coder/acp-go-sdk`, v1/v2, the transport seam, and how this relates to
+the client role in `harness/core/adapters/acp`.
