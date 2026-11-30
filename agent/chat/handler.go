@@ -155,6 +155,8 @@ func (h *handler) writeError(w http.ResponseWriter, r *http.Request, err error) 
 		status, body.Code, body.Message = http.StatusConflict, "lease_held", "another attachment holds the lease"
 	case errors.Is(err, ErrBusy):
 		status, body.Code, body.Message = http.StatusConflict, "run_active", "a run is active"
+	case errors.Is(err, ErrSteerUnsupported):
+		status, body.Code, body.Message = http.StatusConflict, "steer_unsupported", "the active run cannot take a message now"
 	case errors.Is(err, ErrRunNotActive):
 		status, body.Code, body.Message = http.StatusConflict, "run_not_active", "that run is not the active run"
 	case errors.Is(err, ErrApprovalResolved):
@@ -416,18 +418,30 @@ func (h *handler) turns(w http.ResponseWriter, r *http.Request) {
 		Context    json.RawMessage `json:"context"`
 		Meta       json.RawMessage `json:"meta"`
 		RequestID  string          `json:"request_id"`
+		// Delivery is "queue" (the default: refused with run_active while a
+		// run is active) or "now" (into the active run, see Service.SteerAs).
+		Delivery string `json:"delivery"`
 	}
 	err := h.allow(r, id, PermControl)
 	if err == nil {
 		err = h.decode(w, r, &body)
 	}
+	if err == nil && body.Delivery != "" && body.Delivery != "queue" && body.Delivery != "now" {
+		err = invalid("delivery must be \"queue\" or \"now\"")
+	}
 	if err != nil {
 		h.writeError(w, r, err)
 		return
 	}
-	receipt, err := h.svc.SubmitAs(r.Context(), id, Submission{
+	in := Submission{
 		Attachment: body.Attachment, Text: body.Text, Context: body.Context, Meta: body.Meta, RequestID: body.RequestID,
-	})
+	}
+	var receipt Receipt
+	if body.Delivery == "now" {
+		receipt, err = h.svc.SteerAs(r.Context(), id, in)
+	} else {
+		receipt, err = h.svc.SubmitAs(r.Context(), id, in)
+	}
 	if err != nil {
 		h.writeError(w, r, err)
 		return

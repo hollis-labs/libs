@@ -43,6 +43,10 @@ var (
 	ErrRejected = errors.New("chat: turn rejected")
 	// ErrRunner: the runner failed to start a turn or to take an answer.
 	ErrRunner = errors.New("chat: runner error")
+	// ErrSteerUnsupported: the active run cannot take a message while it
+	// works (its Run is not a [Steerer], or the host vets turns with an
+	// Intercept).
+	ErrSteerUnsupported = errors.New("chat: the active run cannot take a message now")
 	// ErrServiceClosed: the Service was closed.
 	ErrServiceClosed = errors.New("chat: service closed")
 )

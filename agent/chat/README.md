@@ -57,7 +57,7 @@ All routes sit under the prefix the host mounts the handler at. Bodies are JSON.
 | `GET /conversations/{id}/search?q=&limit=` | Finished parts whose text holds `q` (any case), newest first (`Service.Search`). | `read` | `200 {hits: [{seq, run_id, run_seq, snippet}]}` |
 | `POST /conversations/{id}/lease` | Acquire or renew the input lease. Body `{attachment}`. | `control`, a controller attachment | `200 {attachment, expires_at}`; `409 lease_held` |
 | `POST /conversations/{id}/lease/takeover` | Take the lease from its holder. Body `{attachment}`. | `takeover` | `200 {attachment, expires_at}` |
-| `POST /conversations/{id}/turns` | Submit a turn. Body `{attachment, text, context, meta, request_id}`. | `control`, the lease (acquired if free) | `202 {run_id, cursor}`; `403 lease_required`; `409 run_active`; `422` when the host refuses |
+| `POST /conversations/{id}/turns` | Submit a turn. Body `{attachment, text, context, meta, request_id, delivery}`. `delivery` is `queue` (default) or `now`: see "Send now" below. | `control`, the lease (acquired if free) | `202 {run_id, cursor}`; `403 lease_required`; `409 run_active` (queue); `409 steer_unsupported` (now); `422` when the host refuses |
 | `POST /conversations/{id}/runs/{run}/cancel` | Cancel the active run. Body `{attachment}` (or `?attachment=`). | `control`, the lease | `202 {run_id}`; `409 run_not_active` |
 | `POST /conversations/{id}/approvals/{approval}` | Answer an approval. Body `{attachment, decision: "allow"\|"deny", scope: "once"\|"conversation"\|"always"}`. | `control`, the lease | `204`; `409 approval_resolved`; `422 scope_unavailable` |
 
@@ -81,7 +81,7 @@ The conversation body:
 {"conversation_id": "conv_…", "agent": "demo", "scope": "…", "owner": "…", "kind": "embedded",
  "generation": 1, "runner_ref": "…", "head": 16, "active_run": null,
  "lease": {"attachment": "att_…", "expires_at": "…"},
- "capabilities": {"deltas": true, "approvals": true, "always": false},
+ "capabilities": {"deltas": true, "approvals": true, "always": false, "steer": false},
  "pending_approvals": [{"approval_id": "…", "run_id": "…", "call_id": "…", "reason": "…", "descriptor": {}, "expires_at": "…", "seq": 9}]}
 ```
 
@@ -94,7 +94,7 @@ Errors are `{"code", "message"}`:
 | 403 | `lease_required`, `not_controller` | The attachment does not hold the lease, or cannot. |
 | 404 | `not_found`, `unknown_attachment`, `unknown_approval` | |
 | 409 | `stale_attachment` | The attachment is from an older generation. The body carries `generation`. Attach again. |
-| 409 | `run_active`, `run_not_active`, `lease_held`, `approval_resolved`, `request_conflict` | |
+| 409 | `run_active`, `run_not_active`, `lease_held`, `approval_resolved`, `request_conflict`, `steer_unsupported` | |
 | 410 | `conversation_closed` | The conversation was reset. The body carries `conversation_id`, the successor. |
 | 422 | the host's own code | `Intercept` rejected the turn. Nothing was published. |
 | 422 | `scope_unavailable` | `always` with no `Grants` store, or more than `once` for an approval whose descriptor says `standing: false`. |
@@ -143,6 +143,24 @@ Activity events the Service publishes:
 | `chat.generation` | `{generation}`. Every earlier attachment is stale and the lease is gone. | none |
 | `chat.closed` | `{code: "conversation_closed", conversation_id}`: the successor. Last event of the stream. | none |
 | `chat.approval` | `{approval_id, decision, scope, attachment?, reason?}`; `reason` is `expired` when nobody answered. | the run's |
+| `chat.steer` | `{text, attachment, request_id?}`: the owner's message reached the running turn (`delivery: "now"`). Show it as the owner's message at this point of the run. | the run's |
+
+A host publishes its own conversation-level activity with `Service.Notify(ctx,
+conversationID, kind, value)`; its kind must not start with `chat.`.
+
+### Send now
+
+While a run is active, `POST /conversations/{id}/turns` with `"delivery":
+"now"` hands the text to that run without stopping it: the agent reads it at its
+next step. The answer is `202 {run_id, cursor}` naming the active run, and the
+run carries a `chat.steer` activity with the text. With no active run (or when
+the runner reports that its turn has just ended) the text is submitted as an
+ordinary turn instead, so a client that raced the end of a run is never refused
+for it. `capabilities.steer` says whether a conversation offers it: the runner
+reports `Info.Steer`, its runs implement `chat.Steerer`, and the host has no
+`Intercept` (a steered message would bypass it). Otherwise the answer is `409
+steer_unsupported`. `context` is not delivered to a running turn. Stop stays a
+separate action; a runner must never implement Steer as cancel-and-restart.
 
 ### `final` on `part.end`
 
@@ -197,7 +215,9 @@ err := svc.Observe(ctx, conversationID, chat.Turn{Text: typed}, run)
 Both obey one active run per conversation. `Submit` goes through `Intercept`
 and returns `ErrBusy` while a run is active. `Observe` skips `Intercept`, and
 waits for the active run's terminal event, bounded by its context, instead of
-failing.
+failing. An observed run's `run.start` carries `meta.origin: "runner"` and the
+turn's meta keys (a host's marker, such as why the agent started it), so a run
+with no user message is still recognisable.
 
 ## Writing a runner
 
