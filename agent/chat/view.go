@@ -40,6 +40,9 @@ type Capabilities struct {
 	// Always is true when the host keeps standing grants, so an approval may
 	// be answered with scope "always".
 	Always bool `json:"always"`
+	// Steer is true when a message can reach a running turn without stopping
+	// it (POST turns with delivery "now").
+	Steer bool `json:"steer"`
 }
 
 // PendingApproval is an approval.request that has no answer yet.

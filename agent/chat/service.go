@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -141,6 +142,9 @@ type activeRun struct {
 	turn     Turn
 	userMeta map[string]json.RawMessage
 	showUser bool
+	// startMeta is merged into run.start's meta: an observed run's origin and
+	// the host's marker, so a run with no user message still carries them.
+	startMeta map[string]json.RawMessage
 
 	run             Run // nil until the runner accepted the turn
 	preamble        bool
@@ -486,7 +490,8 @@ func (s *Service) viewLocked(ctx context.Context, c *conv, rec Conversation) (Vi
 	v := View{
 		ConversationID: rec.ID, Agent: rec.Agent, Scope: rec.Scope, Owner: rec.Owner, Kind: rec.Kind,
 		Generation: rec.Generation, RunnerRef: rec.RunnerRef, Head: head,
-		Capabilities: Capabilities{Deltas: info.Deltas, Approvals: info.Approvals, Always: s.cfg.Grants != nil},
+		Capabilities: Capabilities{Deltas: info.Deltas, Approvals: info.Approvals, Always: s.cfg.Grants != nil,
+			Steer: info.Steer && s.cfg.Intercept == nil},
 	}
 	if l, ok := rec.LeaseAt(s.now()); ok {
 		v.Lease = &LeaseView{Attachment: l.Holder, ExpiresAt: l.ExpiresAt}
@@ -945,7 +950,9 @@ func (c *conv) forget(requestID string) {
 // was typed or injected, if known; run yields the run's events as usual.
 //
 // The Service issues the run_id. The user's message is published from
-// turn.Text when it is not empty, with meta origin "runner". No lease is
+// turn.Text when it is not empty, with meta origin "runner". run.start carries
+// the same meta (origin "runner" and turn.Meta's keys), so a run with no user
+// message is still marked as one the runner started. No lease is
 // needed and the Intercept is not called. One active run still holds: if
 // another run is being published, Observe waits for its terminal event,
 // bounded by ctx. It returns once the run is adopted; its events are published
@@ -971,6 +978,7 @@ func (s *Service) Observe(ctx context.Context, conversationID string, turn Turn,
 				return fmt.Errorf("chat: observe: %w", err)
 			}
 			ar := newRun(turn, rec, meta, turn.Text != "")
+			ar.startMeta = meta
 			ar.run = run
 			c.run = ar
 			s.wg.Add(1)
@@ -988,6 +996,116 @@ func (s *Service) Observe(ctx context.Context, conversationID string, turn Turn,
 			return ErrServiceClosed
 		}
 	}
+}
+
+// SteerAs hands the owner's message to the active run without stopping it:
+// the agent reads it at its next step. The attachment must hold the input
+// lease, or be a controller while nobody holds it. The run's events go on as
+// before; the Service publishes a [ActivitySteer] activity in that run, and
+// the receipt names the run.
+//
+// With no active run, or when the runner says its turn has just ended, the
+// message is submitted as a new turn ([Service.SubmitAs]), so a client that
+// raced the end of a run is never refused for it. It returns
+// ErrSteerUnsupported when the active run is not a [Steerer] or the host has
+// an Intercept (a steered message would bypass it), ErrLeaseRequired as
+// SubmitAs does, and ErrRunner when the runner fails to take it.
+// Submission.Context is not delivered to a running turn.
+func (s *Service) SteerAs(ctx context.Context, conversationID string, in Submission) (Receipt, error) {
+	if in.Attachment == "" {
+		return Receipt{}, invalid("attachment is empty")
+	}
+	if err := validateTurn(in.Text, in.Context, in.Meta); err != nil {
+		return Receipt{}, err
+	}
+	digest := string(mustJSON([]any{"steer", in.Text, string(in.Context), string(in.Meta)}))
+	var (
+		ar      *activeRun
+		st      Steerer
+		receipt Receipt
+		again   bool
+	)
+	err := s.with(ctx, conversationID, func(c *conv, rec Conversation) error {
+		att, err := s.cfg.Control.Attachment(ctx, conversationID, in.Attachment)
+		if err != nil {
+			return fmt.Errorf("chat: steer: %w", err)
+		}
+		var done bool
+		if receipt, done, err = c.retried(in.RequestID, digest); done || err != nil {
+			again = done
+			return err
+		}
+		held, ok := rec.LeaseAt(s.now())
+		if (ok && held.Holder != att.ID) || (!ok && att.Role != RoleController) {
+			return ErrLeaseRequired
+		}
+		if c.run == nil || c.run.ended || c.run.run == nil || c.run.cancelRequested {
+			return nil
+		}
+		if s.cfg.Intercept != nil {
+			return ErrSteerUnsupported
+		}
+		sr, ok := c.run.run.(Steerer)
+		if !ok {
+			return ErrSteerUnsupported
+		}
+		ar, st = c.run, sr
+		return nil
+	})
+	if err != nil || again {
+		return receipt, err
+	}
+	if ar == nil {
+		return s.SubmitAs(ctx, conversationID, in)
+	}
+	took, err := st.Steer(ctx, in.Text)
+	if err != nil {
+		return Receipt{}, fmt.Errorf("%w: steer: %w", ErrRunner, err)
+	}
+	if !took {
+		return s.SubmitAs(ctx, conversationID, in)
+	}
+	err = s.with(context.WithoutCancel(ctx), conversationID, func(c *conv, _ Conversation) error {
+		head, herr := s.head(ctx, conversationID)
+		if herr != nil {
+			return herr
+		}
+		receipt = Receipt{RunID: ar.id, Cursor: head}
+		c.remember(in.RequestID, memo{digest: digest, receipt: receipt})
+		if ar.ended || c.run != ar {
+			// The agent took the message, and the run ended before it could
+			// be shown in it. It is in the agent's history, not the stream.
+			s.cfg.Logger.Warn("chat: a steered message was taken after its run ended", "conversation", c.id, "run", ar.id)
+			return nil
+		}
+		v := map[string]string{"text": in.Text, "attachment": in.Attachment}
+		if in.RequestID != "" {
+			v["request_id"] = in.RequestID
+		}
+		ev := activity(ActivitySteer, v)
+		ev.RunID = ar.id
+		_, perr := s.publishLocked(c, ev)
+		return perr
+	})
+	return receipt, err
+}
+
+// Notify publishes a conversation-level activity of the host's own, outside
+// any run: for example the agent's background work. kind must not be empty
+// and must not start with "chat.", which is the Service's. value is
+// marshalled to JSON.
+func (s *Service) Notify(ctx context.Context, conversationID, kind string, value any) error {
+	if kind == "" || strings.HasPrefix(kind, "chat.") {
+		return invalid("activity kind %q is reserved or empty", kind)
+	}
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return invalid("activity value: %v", err)
+	}
+	return s.with(ctx, conversationID, func(c *conv, _ Conversation) error {
+		_, perr := s.publishLocked(c, chatstream.Event{Verb: chatstream.VerbActivity, Kind: kind, Value: raw})
+		return perr
+	})
 }
 
 // Cancel asks the active run to stop. The attachment must hold the lease. The
@@ -1024,6 +1142,16 @@ func (s *Service) Cancel(ctx context.Context, conversationID, runID, attachmentI
 func (s *Service) preambleLocked(c *conv, ar *activeRun, start chatstream.Event) error {
 	ar.preamble = true
 	start.Verb, start.RunID = chatstream.VerbRunStart, ar.id
+	if len(ar.startMeta) > 0 {
+		merged := make(map[string]json.RawMessage, len(ar.startMeta)+len(start.Meta))
+		for k, v := range ar.startMeta {
+			merged[k] = v
+		}
+		for k, v := range start.Meta { // the runner's own keys win
+			merged[k] = v
+		}
+		start.Meta = merged
+	}
 	if _, err := s.publishLocked(c, start); err != nil {
 		return err
 	}
