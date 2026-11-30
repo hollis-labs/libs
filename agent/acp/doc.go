@@ -53,6 +53,7 @@
 //
 // harness/core/adapters/acp is the client role the harness adapters
 // (claudeacp, codexacp, opencodeacp, piacp, copilotacp) use. It sits in a lower
-// group and cannot import this module, so it keeps its own types, aligned
-// with these on the wire. See DESIGN.md.
+// group and cannot import this module, so it keeps its own types; the
+// acptest alignment tests pin both to one wire shape, and its conformance
+// harness drives agents built here with that client. See DESIGN.md.
 package acp

@@ -79,6 +79,20 @@ func testBinary() string {
 	return exe
 }
 
+// tapCommand wraps argv in the tap: the client runs the test binary, which
+// runs argv and records both directions under dir.
+func tapCommand(argv, agentEnv []string, dir string) (string, []string, error) {
+	a, err := json.Marshal(argv)
+	if err != nil {
+		return "", nil, err
+	}
+	e, err := json.Marshal(agentEnv)
+	if err != nil {
+		return "", nil, err
+	}
+	return testBinary(), []string{envRole + "=tap", envTapArgv + "=" + string(a), envTapEnv + "=" + string(e), envTapDir + "=" + dir}, nil
+}
+
 // agentEnviron is the tap's environment without its own variables, plus the
 // agent's.
 func agentEnviron() ([]string, error) {

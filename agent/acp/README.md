@@ -9,7 +9,8 @@ when v2 settles. The core package uses only the standard library.
 | Package | What it is |
 | --- | --- |
 | `acp` | Wire types, the frame `Transport` (stdio now, WebSocket later), a symmetric JSON-RPC `Conn`, the agent side (`Server`) and the client side (`ClientConn`). |
-| `acp/acptest` | `EchoAgent`, a fake agent that keeps its sessions on disk, and `Main`, which runs it (and a stdio tap) from a test binary. |
+| `acp/acptest` | `RunClientConformance`, which drives any agent command with the libs client role and the chatstream ACP decoder; `EchoAgent`, a fake agent; `Main`, which runs both from a test binary. |
+| `acp/acprunner` | An `agent/chat` runner whose turns are ACP prompts. It passes `chattest.RunnerConformance`. |
 
 ## An agent
 
@@ -38,6 +39,33 @@ it; a `session/cancel` or `session/close` answers held prompts `-32800`. `sessio
 when `ServerOptions.ResumeReplay` advertises it. Extensions go in `ServerOptions.CapabilityMeta`
 under reverse-DNS keys; their `_`-prefixed methods go through
 `ExtensionHandler`.
+
+## Conformance
+
+```go
+func TestMain(m *testing.M) { acptest.Main(); os.Exit(m.Run()) }
+
+func TestMyAgent(t *testing.T) {
+	acptest.RunClientConformance(t, acptest.Target{
+		Command:          []string{"my-agent", "acp"},
+		PermissionPrompt: "a turn that asks for permission once",
+		LongPrompt:       "a turn that runs until cancelled",
+	})
+}
+```
+
+The harness runs these steps in order:
+
+1. A new session with cwd and mcpServers.
+2. A turn with one permission request.
+3. A cancelled turn.
+4. A killed process.
+5. A resume in a new process, with `session/load`.
+6. A resume with `session/resume` and `replayFrom`.
+
+Each turn is decoded by the chatstream ACP decoder and checked with the
+chatstream conformance kit. The agent's stdio is recorded byte for byte by a
+tap process.
 
 ## Design
 

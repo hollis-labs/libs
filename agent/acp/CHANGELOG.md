@@ -17,7 +17,10 @@
     optional interfaces, one turn per session, cancel to `cancelled`,
     permission requests, update emitters and the extension hook.
   - `ClientConn`: the client side.
-  - `acptest`: `EchoAgent`, a fake agent with sessions on disk, and `Main`.
+  - `acptest`: `RunClientConformance` (the libs client role plus the
+    chatstream ACP decoder over a stdio tap), `EchoAgent` and `Main`.
+  - `acprunner`: an `agent/chat` runner over ACP that passes
+    `chattest.RunnerConformance` and resumes sessions after an agent restart.
   - Fuzz targets `FuzzDecodeFrame` and `FuzzServeFrame` for inbound frames.
   - Review fixes (#190): `title` on `tool_call`/`tool_call_update` decodes into
     `ToolCall.Title` and is always written on `tool_call`; MCP servers with
