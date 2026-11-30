@@ -19,3 +19,11 @@
   - `ClientConn`: the client side.
   - `acptest`: `EchoAgent`, a fake agent with sessions on disk, and `Main`.
   - Fuzz targets `FuzzDecodeFrame` and `FuzzServeFrame` for inbound frames.
+  - Review fixes (#190): `title` on `tool_call`/`tool_call_update` decodes into
+    `ToolCall.Title` and is always written on `tool_call`; MCP servers with
+    `"type":"stdio"` are accepted and keep their type; replay on resume is
+    gated on v2 or `MetaResumeReplay` (`ServerOptions.ResumeReplay`,
+    `AgentCapabilities.ReplayOnResume`, `ErrReplayUnsupported`); a prompt
+    during a turn is held and run in wire order instead of refused with
+    `-32600`; `ErrUnknownSession` carries `data.sessionId`;
+    `Implementation.version` is always written.

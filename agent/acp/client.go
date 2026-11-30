@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sync"
 )
 
 // ClientHandler is what a client serves for its agent.
@@ -26,7 +27,15 @@ type ClientConn struct {
 	h    ClientHandler
 	done chan struct{}
 	err  error
+
+	mu   sync.Mutex
+	init *InitializeResponse // the agent's answer to Initialize
 }
+
+// ErrReplayUnsupported is returned by ResumeSession for a ReplayFrom the agent
+// would ignore: on v1 an agent replays on resume only when it advertises
+// MetaResumeReplay (see AgentCapabilities.ReplayOnResume).
+var ErrReplayUnsupported = errors.New("acp: the agent does not replay on session/resume")
 
 // NewClientConn starts a client connection over t. It serves the connection
 // in the background until the transport ends or Close is called.
@@ -96,8 +105,21 @@ func (c *ClientConn) Initialize(ctx context.Context, req InitializeRequest) (Ini
 		req.ProtocolVersion = ProtocolV1
 	}
 	var resp InitializeResponse
-	err := c.conn.Call(ctx, MethodInitialize, req, &resp)
-	return resp, err
+	if err := c.conn.Call(ctx, MethodInitialize, req, &resp); err != nil {
+		return resp, err
+	}
+	c.mu.Lock()
+	c.init = &resp
+	c.mu.Unlock()
+	return resp, nil
+}
+
+// ReplayOnResume reports whether the agent, as initialized, honours
+// ReplayFrom on session/resume. It is false before Initialize.
+func (c *ClientConn) ReplayOnResume() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.init != nil && c.init.AgentCapabilities.ReplayOnResume(c.init.ProtocolVersion)
 }
 
 // Authenticate sends authenticate.
@@ -128,9 +150,14 @@ func (c *ClientConn) LoadSession(ctx context.Context, req LoadSessionRequest) (L
 }
 
 // ResumeSession sends session/resume. With ReplayFrom the history and then a
-// replay_complete update arrive before it returns.
+// replay_complete update arrive before it returns; ReplayFrom needs an agent
+// that replays on resume (ReplayOnResume), or ErrReplayUnsupported is returned
+// and nothing is sent.
 func (c *ClientConn) ResumeSession(ctx context.Context, req ResumeSessionRequest) (ResumeSessionResponse, error) {
 	var resp ResumeSessionResponse
+	if req.ReplayFrom != nil && !c.ReplayOnResume() {
+		return resp, ErrReplayUnsupported
+	}
 	err := c.conn.Call(ctx, MethodSessionResume, req, &resp)
 	return resp, err
 }

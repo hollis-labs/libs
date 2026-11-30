@@ -176,7 +176,9 @@ func TestServerLifecycle(t *testing.T) {
 	if err := c.CloseSession(cx, id); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.Prompt(cx, acp.PromptRequest{SessionID: id, Prompt: []acp.ContentBlock{acp.TextBlock("x")}}); !isCode(err, acp.CodeResourceNotFound) {
+	_, err = c.Prompt(cx, acp.PromptRequest{SessionID: id, Prompt: []acp.ContentBlock{acp.TextBlock("x")}})
+	var rerr *acp.Error
+	if !errors.As(err, &rerr) || rerr.Code != acp.CodeResourceNotFound || string(rerr.Data) != `{"sessionId":"`+id+`"}` {
 		t.Errorf("prompt on a closed session: %v", err)
 	}
 
@@ -242,14 +244,21 @@ func TestCancelEndsTurnAndPendingPermission(t *testing.T) {
 	for len(h.take()) == 0 {
 		time.Sleep(time.Millisecond)
 	}
-	if _, err := c.Prompt(cx, acp.PromptRequest{SessionID: sess.SessionID, Prompt: []acp.ContentBlock{acp.TextBlock("x")}}); !isCode(err, acp.CodeInvalidRequest) {
-		t.Errorf("second prompt during a turn: %v", err)
+	// A second prompt during the turn is held, not rejected (v2 forbids
+	// rejecting it), and runs once the turn ends.
+	second, err := c.Conn().Send(acp.MethodSessionPrompt, acp.PromptRequest{SessionID: sess.SessionID, Prompt: []acp.ContentBlock{acp.TextBlock("x")}})
+	if err != nil {
+		t.Fatal(err)
 	}
 	if err := c.Cancel(cx, sess.SessionID); err != nil {
 		t.Fatal(err)
 	}
 	if resp := <-got; resp.StopReason != acp.StopCancelled {
 		t.Errorf("cancelled turn stopReason = %q", resp.StopReason)
+	}
+	var held acp.PromptResponse
+	if err := second.Wait(cx, &held); err != nil || held.StopReason != acp.StopEndTurn {
+		t.Errorf("held second prompt = %+v, %v", held, err)
 	}
 
 	// A turn waiting on a permission answer: cancel ends it too.
@@ -397,10 +406,17 @@ func TestWireShapes(t *testing.T) {
 		want string
 	}{
 		{"stdio mcp", acp.MCPServer{Name: "a", Command: "c"}, `{"name":"a","command":"c","args":[],"env":[]}`},
+		{"typed stdio mcp", acp.MCPServer{Type: "stdio", Name: "a", Command: "c"}, `{"type":"stdio","name":"a","command":"c","args":[],"env":[]}`},
+		{"implementation", acp.Implementation{Name: "a"}, `{"name":"a","version":""}`},
 		{"http mcp", acp.MCPServer{Type: "http", Name: "a", URL: "u"}, `{"type":"http","name":"a","url":"u","headers":[]}`},
 		{"text chunk", acp.AgentText("hi"), `{"content":{"type":"text","text":"hi"},"sessionUpdate":"agent_message_chunk"}`},
-		{"tool call", acp.StartToolCall(acp.ToolCallUpdate{ToolCallID: "c", Status: "pending", RawInput: json.RawMessage(`{"a":1}`)}),
-			`{"rawInput":{"a":1},"sessionUpdate":"tool_call","status":"pending","toolCallId":"c"}`},
+		{"tool call", acp.StartToolCall(acp.ToolCallUpdate{ToolCallID: "c", Title: "Run", Status: "pending", RawInput: json.RawMessage(`{"a":1}`)}),
+			`{"rawInput":{"a":1},"sessionUpdate":"tool_call","status":"pending","title":"Run","toolCallId":"c"}`},
+		// title is required on tool_call, so it is written even when empty.
+		{"tool call without title", acp.StartToolCall(acp.ToolCallUpdate{ToolCallID: "c"}),
+			`{"sessionUpdate":"tool_call","title":"","toolCallId":"c"}`},
+		{"tool call update", acp.UpdateToolCallFields(acp.ToolCallUpdate{ToolCallID: "c", Status: "completed"}),
+			`{"sessionUpdate":"tool_call_update","status":"completed","toolCallId":"c"}`},
 		{"replay complete", acp.SessionUpdate{Kind: acp.UpdateReplayComplete}, `{"sessionUpdate":"replay_complete"}`},
 		{"replayFrom", acp.ResumeSessionRequest{SessionID: "s", Cwd: "/w", ReplayFrom: &acp.ReplayFrom{Type: "start"}}, `{"sessionId":"s","cwd":"/w","replayFrom":{"type":"start"}}`},
 		{"selected", acp.Selected("o"), `{"outcome":{"outcome":"selected","optionId":"o"}}`},
@@ -435,5 +451,213 @@ func TestStdioTransportLimits(t *testing.T) {
 	}
 	if err := tr.WriteFrame([]byte("a\nb")); err == nil {
 		t.Error("a frame with a newline was written")
+	}
+}
+
+// Regression (#190 review): "title" on tool_call and tool_call_update was
+// decoded into the session_info_update field and lost.
+func TestToolCallTitleRoundTrip(t *testing.T) {
+	for _, raw := range []string{
+		`{"kind":"read","sessionUpdate":"tool_call","status":"pending","title":"Read file","toolCallId":"c1"}`,
+		`{"sessionUpdate":"tool_call_update","title":"Read file","toolCallId":"c1"}`,
+	} {
+		var u acp.SessionUpdate
+		if err := json.Unmarshal([]byte(raw), &u); err != nil {
+			t.Fatal(err)
+		}
+		if u.ToolCall.Title != "Read file" || u.Title != "" {
+			t.Errorf("%s: ToolCall.Title = %q, Title = %q", raw, u.ToolCall.Title, u.Title)
+		}
+		if b, err := json.Marshal(u); err != nil || string(b) != raw {
+			t.Errorf("round trip = %s, %v\nwant %s", b, err, raw)
+		}
+	}
+	// session_info_update keeps its own title.
+	var u acp.SessionUpdate
+	if err := json.Unmarshal([]byte(`{"sessionUpdate":"session_info_update","title":"T"}`), &u); err != nil || u.Title != "T" || u.ToolCall.Title != "" {
+		t.Errorf("session_info_update = %+v, %v", u, err)
+	}
+}
+
+// Regression (#190 review): an MCP server with "type":"stdio" (v2's shape,
+// valid in v1) was refused and would have been written in the remote shape.
+func TestMCPServerStdioType(t *testing.T) {
+	for _, raw := range []string{
+		`{"type":"stdio","name":"a","command":"c","args":["-x"],"env":[{"name":"K","value":"V"}]}`,
+		`{"name":"a","command":"c","args":["-x"],"env":[{"name":"K","value":"V"}]}`,
+		`{"type":"http","name":"a","url":"u","headers":[]}`,
+	} {
+		var s acp.MCPServer
+		if err := json.Unmarshal([]byte(raw), &s); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Validate(); err != nil {
+			t.Errorf("%s: Validate: %v", raw, err)
+		}
+		if b, err := json.Marshal(s); err != nil || string(b) != raw {
+			t.Errorf("round trip = %s, %v\nwant %s", b, err, raw)
+		}
+	}
+	for _, bad := range []acp.MCPServer{
+		{Type: "stdio", Name: "a"},
+		{Type: "ws", Name: "a", URL: "u"},
+		{Type: "sse", Name: "a"},
+	} {
+		if bad.Validate() == nil {
+			t.Errorf("%+v validated", bad)
+		}
+	}
+
+	c := pipe(t, acptest.NewEchoServer(t.TempDir()), &client{}, acp.ConnOptions{})
+	cx := ctx(t)
+	if _, err := c.Initialize(cx, acp.InitializeRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	stdio := acp.MCPServer{Type: acp.MCPStdio, Name: "notes", Command: "notes-mcp"}
+	sess, err := c.NewSession(cx, acp.NewSessionRequest{Cwd: t.TempDir(), MCPServers: []acp.MCPServer{stdio}})
+	if err != nil {
+		t.Fatalf("session/new with a typed stdio server: %v", err)
+	}
+	if _, err := c.LoadSession(cx, acp.LoadSessionRequest{SessionID: sess.SessionID, Cwd: t.TempDir(), MCPServers: []acp.MCPServer{stdio}}); err != nil {
+		t.Errorf("session/load with a typed stdio server: %v", err)
+	}
+}
+
+// replayFrom is v2's. On a v1 connection an agent replays on resume only when
+// it advertises MetaResumeReplay; otherwise replayFrom is ignored, as v1 says a
+// resume MUST NOT replay.
+func TestResumeReplayGatedOnV1(t *testing.T) {
+	store := t.TempDir()
+	h := &client{allow: true}
+	var mu sync.Mutex
+	var in []string
+	c := pipe(t, acp.NewServer(&acptest.EchoAgent{Dir: store}, acp.ServerOptions{}), h, acp.ConnOptions{Observe: func(dir acp.Direction, frame []byte) {
+		if dir == acp.Inbound {
+			mu.Lock()
+			in = append(in, string(frame))
+			mu.Unlock()
+		}
+	}})
+	cx := ctx(t)
+	init, err := c.Initialize(cx, acp.InitializeRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if init.AgentCapabilities.SessionCapabilities.Resume == nil || init.AgentCapabilities.ReplayOnResume(init.ProtocolVersion) || c.ReplayOnResume() {
+		t.Fatalf("a v1 agent without ResumeReplay advertises replay: %+v", init.AgentCapabilities.SessionCapabilities)
+	}
+	if !init.AgentCapabilities.ReplayOnResume(acp.ProtocolV2) {
+		t.Error("v2 resume does not imply replay")
+	}
+	cwd := t.TempDir()
+	sess, err := c.NewSession(cx, acp.NewSessionRequest{Cwd: cwd})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Prompt(cx, acp.PromptRequest{SessionID: sess.SessionID, Prompt: []acp.ContentBlock{acp.TextBlock("hi")}}); err != nil {
+		t.Fatal(err)
+	}
+	h.take()
+	if _, err := c.ResumeSession(cx, acp.ResumeSessionRequest{SessionID: sess.SessionID, Cwd: cwd, ReplayFrom: &acp.ReplayFrom{Type: acp.ReplayFromStart}}); !errors.Is(err, acp.ErrReplayUnsupported) {
+		t.Errorf("client resume with replayFrom against a v1 agent: %v", err)
+	}
+	// Sent anyway (bypassing the client's check), replayFrom is ignored.
+	mu.Lock()
+	in = nil
+	mu.Unlock()
+	req := acp.ResumeSessionRequest{SessionID: sess.SessionID, Cwd: cwd, ReplayFrom: &acp.ReplayFrom{Type: acp.ReplayFromStart}}
+	if err := c.Conn().Call(cx, acp.MethodSessionResume, req, nil); err != nil {
+		t.Fatalf("session/resume: %v", err)
+	}
+	mu.Lock()
+	if len(in) != 1 || strings.Contains(in[0], "session/update") {
+		t.Errorf("v1 resume with replayFrom sent %q, want only the response", in)
+	}
+	mu.Unlock()
+	// An unserved cursor is not refused either: the field is not looked at.
+	other := acp.ReplayFrom{Raw: json.RawMessage(`{"type":"cursor","cursorId":"c1"}`), Type: "cursor"}
+	req.ReplayFrom = &other
+	if err := c.Conn().Call(cx, acp.MethodSessionResume, req, nil); err != nil {
+		t.Errorf("v1 resume with an unknown replayFrom: %v", err)
+	}
+}
+
+// The echo server advertises replay; the capability lists its cursors.
+func TestResumeReplayAdvertised(t *testing.T) {
+	caps := acptest.NewEchoServer(t.TempDir()).Capabilities()
+	var r acp.ResumeReplay
+	if ok, err := caps.SessionCapabilities.Resume.Meta.Get(acp.MetaResumeReplay, &r); !ok || err != nil || len(r.Cursors) != 1 || r.Cursors[0] != acp.ReplayFromStart {
+		t.Errorf("resume._meta[%s] = %+v (%v, %v)", acp.MetaResumeReplay, r, ok, err)
+	}
+	if !caps.ReplayOnResume(acp.ProtocolV1) {
+		t.Error("ReplayOnResume(v1) = false")
+	}
+}
+
+// Prompts sent while a turn runs are held and run one at a time, in wire
+// order; session/close answers the ones still held with -32002.
+func TestHeldPromptsRunInWireOrder(t *testing.T) {
+	h := &client{}
+	c := pipe(t, acptest.NewEchoServer(t.TempDir()), h, acp.ConnOptions{})
+	cx := ctx(t)
+	if _, err := c.Initialize(cx, acp.InitializeRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	sess, err := c.NewSession(cx, acp.NewSessionRequest{Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	prompt := func(text string) *acp.Pending {
+		p, err := c.Conn().Send(acp.MethodSessionPrompt, acp.PromptRequest{SessionID: sess.SessionID, Prompt: []acp.ContentBlock{acp.TextBlock(text)}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	long := prompt(acptest.PromptLong)
+	for len(h.take()) == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	var held []*acp.Pending
+	for _, text := range []string{"a", "b", "c", "d", "e"} {
+		held = append(held, prompt(text))
+	}
+	if err := c.Cancel(cx, sess.SessionID); err != nil {
+		t.Fatal(err)
+	}
+	var resp acp.PromptResponse
+	if err := long.Wait(cx, &resp); err != nil || resp.StopReason != acp.StopCancelled {
+		t.Fatalf("long turn = %+v, %v", resp, err)
+	}
+	for _, p := range held {
+		if err := p.Wait(cx, &resp); err != nil || resp.StopReason != acp.StopEndTurn {
+			t.Fatalf("held prompt = %+v, %v", resp, err)
+		}
+	}
+	var order []string
+	for _, n := range h.take() {
+		if n.Update.Kind == acp.UpdateAgentMessageChunk && n.Update.Content.Text != "echo: " {
+			order = append(order, n.Update.Content.Text)
+		}
+	}
+	if got := strings.Join(order, ""); got != "abcde" {
+		t.Errorf("held prompts ran in order %q, want abcde", got)
+	}
+
+	// Close with a turn running and one held: the held one finds the
+	// session gone.
+	long = prompt(acptest.PromptLong)
+	for len(h.take()) == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	last := prompt("f")
+	if err := c.CloseSession(cx, sess.SessionID); err != nil {
+		t.Fatal(err)
+	}
+	if err := long.Wait(cx, &resp); err != nil || resp.StopReason != acp.StopCancelled {
+		t.Errorf("long turn at close = %+v, %v", resp, err)
+	}
+	if err := last.Wait(cx, &resp); !isCode(err, acp.CodeResourceNotFound) {
+		t.Errorf("held prompt at close = %+v, %v", resp, err)
 	}
 }

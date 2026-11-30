@@ -25,7 +25,8 @@ plugs into `ServerOptions.CapabilityMeta` and `ExtensionHandler`).
 
 - **v1 is what is served.** `initialize` answers `protocolVersion: 1`.
 - **v2-ready means the resume path.** v2 (Preview, 2026-11-20) removes
-  `session/load` and the client fs/terminal methods. It makes
+  `session/load`, `session/set_mode` and the client fs/terminal methods, and
+  renames `authenticate` to `auth/login`. It makes
   `session/resume` + `replayFrom` the only way back into a session.
   `replayFrom` is a tagged union whose one defined variant is
   `{"type":"start"}`. History is replayed before the response and ends with
@@ -37,6 +38,36 @@ plugs into `ServerOptions.CapabilityMeta` and `ExtensionHandler`).
     requires, and sends `replay_complete` after the agent's replay. An agent
     on `SessionResumer` is therefore already written the v2 way.
   - `SessionLoader` stays optional. A v2 server will stop advertising it.
+- **Replay on a v1 connection is opt-in and advertised.** v1's
+  `session/resume` has no `replayFrom`, its `session/update` union has no
+  `replay_complete`, and v1 says a resume MUST NOT replay. So replay is in
+  play only when the connection negotiated v2 or the agent advertises
+  `sessionCapabilities.resume._meta["com.github.hollis-labs.acp/replay"]`
+  (`MetaResumeReplay`, value `{"cursors":[...]}`; set by
+  `ServerOptions.ResumeReplay`). Otherwise `Server` drops `replayFrom`
+  unread, like any unknown v1 field, and `ClientConn.ResumeSession` refuses
+  to send one (`ErrReplayUnsupported`) rather than let a spec-conformant v1
+  agent ignore it silently. `AgentCapabilities.ReplayOnResume(version)` is
+  the one test both roles use.
+- **MCP servers keep their `type`.** v1's stdio branch has no `type` but
+  allows one; v2 requires `"type":"stdio"`. `MCPServer` treats `""` and
+  `"stdio"` as stdio and writes `Type` back as received, so a v1 client's
+  server stays untyped and a v2 client's keeps its tag. Both shapes are valid
+  v1, so nothing depends on the negotiated version, and the type needs no
+  connection state at encode time.
+- **One turn per session; later prompts are held.** v1 does not say what an
+  agent does with a prompt during a turn (it only says the client may send
+  another once a turn completes). v2 says an agent MUST NOT reject a prompt
+  because work is active, and holds it and inserts it in arrival order.
+  `Server` does the latter on v1 too: a prompt during a turn waits and runs
+  after it, in wire order (queued on the reading goroutine, before the
+  request's own goroutine starts). `session/cancel` cancels only the running
+  turn. `session/close` cancels it and answers held prompts with `-32002`.
+- **Errors.** An unknown or inactive session is `-32002` with
+  `data.sessionId` (`ErrUnknownSession`), as v1 says it SHOULD be.
+- **Not served: `$/cancel_request`.** v1's optional request cancellation is
+  not handled; an unknown `$/` notification is ignored. A turn is cancelled
+  with `session/cancel`.
 - **The client advertises no fs or terminal capability.** v2 drops them.
 - **Not done.** v2's `initialize` shape, the `capabilities.session` object,
   `state_update`, the error for an unsupported version (`-32022`), and the
@@ -84,7 +115,7 @@ generated from ACP schema 1.32.0).
 | Schema coverage | Full v1 schema 1.32.0, unstable methods included. | The subset both roles use. Unknown fields and update kinds round-trip raw. |
 | v2 / `replayFrom` | No. `ProtocolVersionNumber = 1`; no `replayFrom` or `replay_complete` in v0.20.0. | `replayFrom` and `replay_complete` on `session/resume`, with cursor checks. |
 | Agent API | One `Agent` interface with about a dozen required methods (Logout, DeleteSession, ResumeSession, ListSessions...). A method added upstream breaks every implementer. | A two-method `Agent` and optional interfaces. Capabilities are derived from what is implemented. |
-| Turn semantics | Left to the agent: it must track cancellation and answer `cancelled` itself. | `Server` runs one turn per session, cancels its context on `session/cancel`, and always answers `cancelled`. |
+| Turn semantics | Partly in the SDK. It gives each prompt its own context, cancels it on `session/cancel` (before `Agent.Cancel` runs, in arrival order), and a new prompt for a session cancels the one it replaces. Answering `cancelled` is left to the agent: a handler that returns `ctx.Err()` gets a `-32800` error response, not `stopReason: "cancelled"`, so each agent must map it. | `Server` runs one turn per session, holds later prompts in wire order, cancels the turn's context on `session/cancel`, and always answers `cancelled`. |
 | Churn | Pre-1.0. v0.20.0 "makes every planned API break at once" (MIGRATION_v0.20.md: `_meta`, raw JSON, `Patch[T]` fields, integer widths). | Changes when we choose to change it. |
 | Transport seam | `io.Writer`/`io.Reader` byte streams. A WebSocket needs a stream adapter. | A frame-level `Transport`: one message per frame. |
 | Raw frames | Not exposed. There is only an slog logger. | `ConnOptions.Observe`. The chatstream ACP decoder works on raw frames, so this is needed. |
@@ -95,9 +126,12 @@ generated from ACP schema 1.32.0).
 **Decision: hand-rolled.** Three reasons decide it.
 
 1. **v2.** The SDK has no v2 resume yet, and v2-readiness is a requirement.
-2. **The turn contract.** The framework, not each agent, should own
-   cancellation and the one-turn-per-session rule, and the SDK leaves both to
-   the agent.
+2. **The turn contract.** The framework, not each agent, should own the
+   whole turn contract. The SDK owns half of it: it cancels a prompt's
+   context on `session/cancel`. It leaves the `cancelled` answer v1 requires
+   to each agent, and it handles a second prompt by cancelling the first
+   where v2 asks for it to be held. This reason is weaker than first stated
+   (an adapter could fix both), so the decision rests on reasons 1 and 3.
 3. **Raw frames and a frame transport.** The chatstream decoder needs raw
    frames, and the remote transport needs a frame-level seam. The SDK offers
    neither.

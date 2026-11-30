@@ -20,6 +20,13 @@ type Handler interface {
 	HandleNotification(ctx context.Context, method string, params json.RawMessage)
 }
 
+// admitter is a Handler that sees each request on the reading goroutine, in
+// wire order, before the request gets its own goroutine. The returned context
+// is the request's. Server uses it to keep held prompts in wire order.
+type admitter interface {
+	admit(ctx context.Context, method string, params json.RawMessage) context.Context
+}
+
 // Direction is which way an observed frame travelled.
 type Direction int
 
@@ -192,10 +199,14 @@ func (c *Conn) dispatch(data []byte) {
 	case FrameNotification:
 		c.h.HandleNotification(c.serveCtx, f.Method, f.Params)
 	case FrameRequest:
+		ctx := c.serveCtx
+		if a, ok := c.h.(admitter); ok {
+			ctx = a.admit(ctx, f.Method, f.Params)
+		}
 		c.reqWG.Add(1)
 		go func() {
 			defer c.reqWG.Done()
-			result, err := c.h.HandleRequest(c.serveCtx, f.Method, f.Params)
+			result, err := c.h.HandleRequest(ctx, f.Method, f.Params)
 			var rerr *Error
 			if err != nil {
 				rerr = toError(err)

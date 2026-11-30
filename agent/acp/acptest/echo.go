@@ -74,6 +74,7 @@ func NewEchoServer(dir string) *acp.Server {
 	return acp.NewServer(&EchoAgent{Dir: dir}, acp.ServerOptions{
 		Info:           &acp.Implementation{Name: "acptest-echo", Version: "0"},
 		CapabilityMeta: acp.Meta{EchoExtension: json.RawMessage(`{"ping":true}`)},
+		ResumeReplay:   true,
 	})
 }
 
@@ -82,7 +83,7 @@ func (a *EchoAgent) path(id string) string { return filepath.Join(a.Dir, id+".js
 func (a *EchoAgent) load(id string) (record, error) {
 	b, err := os.ReadFile(a.path(id))
 	if errors.Is(err, os.ErrNotExist) {
-		return record{}, &acp.Error{Code: acp.CodeResourceNotFound, Message: "unknown session: " + id}
+		return record{}, acp.ErrUnknownSession(id)
 	}
 	if err != nil {
 		return record{}, err

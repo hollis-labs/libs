@@ -19,7 +19,9 @@
 //     [ConnOptions].Observe sees every frame as it is on the wire (where a
 //     chatstream decoder or a trace hangs).
 //   - [Server]: the agent side. It answers initialize from what the [Agent]
-//     implements, keeps the connection's sessions, runs one turn per session,
+//     implements, keeps the connection's sessions, runs one turn per session
+//     (holding later prompts in wire order), serves replayFrom on v1 only when
+//     [ServerOptions].ResumeReplay advertises it,
 //     turns session/cancel into a cancelled turn context and the "cancelled"
 //     stop reason, and gives the agent a [Session] to send updates and ask for
 //     permission through.

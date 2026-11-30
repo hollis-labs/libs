@@ -148,6 +148,11 @@ func (u SessionUpdate) MarshalJSON() ([]byte, error) {
 		for k, v := range fields {
 			w[k] = v
 		}
+		// title is required on tool_call; ToolCallUpdate omits it when empty
+		// because it is optional on tool_call_update.
+		if u.Kind == UpdateToolCall {
+			w["title"] = u.ToolCall.Title
+		}
 		if len(u.Meta) > 0 {
 			w["_meta"] = u.Meta
 		}
@@ -189,6 +194,10 @@ func (u *SessionUpdate) UnmarshalJSON(b []byte) error {
 	case UpdateToolCall, UpdateToolCallUpdate:
 		u.ToolCall = w.ToolCallUpdate
 		u.ToolCall.Meta = nil
+		// wireUpdate's own Title (for session_info_update) is shallower than
+		// the embedded ToolCallUpdate.Title, so encoding/json decodes "title"
+		// there.
+		u.ToolCall.Title = w.Title
 		if len(w.Content) > 0 {
 			if err := json.Unmarshal(w.Content, &u.ToolCall.Content); err != nil {
 				return err

@@ -23,6 +23,9 @@ type Agent interface {
 	// permission with s.RequestPermission, and returns when the turn ends.
 	// ctx is cancelled by session/cancel; Server then answers the prompt with
 	// stopReason "cancelled" whatever Prompt returns, as the protocol requires.
+	// Server runs one turn per session at a time: a prompt that arrives during
+	// a turn is held and runs after it, in wire order (v2 forbids rejecting a
+	// prompt for that; v1 does not say).
 	Prompt(ctx context.Context, s *Session, req PromptRequest) (PromptResponse, error)
 }
 
@@ -35,7 +38,9 @@ type SessionLoader interface {
 // SessionResumer serves session/resume (sessionCapabilities.resume). When
 // req.ReplayFrom is set it replays history from that cursor with s.Update;
 // Server checks the cursor type first and sends replay_complete after
-// ResumeSession returns, before the response.
+// ResumeSession returns, before the response. Server passes ReplayFrom on only
+// when replay is in play (ServerOptions.ResumeReplay, or a v2 connection);
+// otherwise it is nil and the agent must not replay, as v1 requires.
 type SessionResumer interface {
 	ResumeSession(ctx context.Context, s *Session, req ResumeSessionRequest) (ResumeSessionResponse, error)
 }
@@ -87,6 +92,11 @@ type ServerOptions struct {
 	// CapabilityMeta is advertised as agentCapabilities._meta: where an agent
 	// says which extensions it serves, under reverse-DNS keys.
 	CapabilityMeta Meta
+	// ResumeReplay has a SessionResumer serve replayFrom on v1 connections,
+	// advertised as sessionCapabilities.resume._meta[MetaResumeReplay]. v1
+	// says a resume MUST NOT replay, so without it replayFrom is ignored
+	// (dropped before ResumeSession) on a v1 connection.
+	ResumeReplay bool
 	// ReplayCursors are replayFrom types the agent serves besides "start".
 	// A session/resume with any other type is refused with -32602.
 	ReplayCursors []string
@@ -123,6 +133,11 @@ func (srv *Server) Capabilities() AgentCapabilities {
 	}
 	if _, ok := srv.agent.(SessionResumer); ok {
 		caps.SessionCapabilities.Resume = &Capability{}
+		if srv.opts.ResumeReplay {
+			_ = caps.SessionCapabilities.Resume.Meta.Set(MetaResumeReplay, ResumeReplay{
+				Cursors: append([]string{ReplayFromStart}, srv.opts.ReplayCursors...),
+			})
+		}
 	}
 	return caps
 }
@@ -141,6 +156,7 @@ type agentConn struct {
 
 	mu          sync.Mutex
 	initialized bool
+	version     int // the negotiated protocol version
 	client      ClientCapabilities
 	sessions    map[string]*Session
 }
@@ -150,9 +166,51 @@ func (ac *agentConn) session(id string) (*Session, error) {
 	defer ac.mu.Unlock()
 	s, ok := ac.sessions[id]
 	if !ok {
-		return nil, &Error{Code: CodeResourceNotFound, Message: "unknown session: " + id}
+		return nil, ErrUnknownSession(id)
 	}
 	return s, nil
+}
+
+// ErrUnknownSession is the error for a session that does not exist or is not
+// active on the connection: -32002 with data.sessionId, as v1 says it SHOULD
+// be.
+func ErrUnknownSession(id string) *Error {
+	data, _ := json.Marshal(struct {
+		SessionID string `json:"sessionId"`
+	}{id})
+	return &Error{Code: CodeResourceNotFound, Message: "unknown session: " + id, Data: data}
+}
+
+// replayOnResume reports whether session/resume honours replayFrom here.
+func (ac *agentConn) replayOnResume() bool {
+	ac.mu.Lock()
+	version := ac.version
+	ac.mu.Unlock()
+	return ac.srv.Capabilities().ReplayOnResume(version)
+}
+
+type ticketKey struct{}
+
+// admit runs on the reading goroutine, in wire order, before a request gets
+// its own goroutine. It queues a session/prompt on its session, so prompts
+// held behind a turn run in the order they arrived.
+func (ac *agentConn) admit(ctx context.Context, method string, params json.RawMessage) context.Context {
+	if method != MethodSessionPrompt {
+		return ctx
+	}
+	var p struct {
+		SessionID string `json:"sessionId"`
+	}
+	if json.Unmarshal(params, &p) != nil {
+		return ctx
+	}
+	ac.mu.Lock()
+	s := ac.sessions[p.SessionID]
+	ac.mu.Unlock()
+	if s == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, ticketKey{}, s.enqueue())
 }
 
 // attach registers a session for id, replacing an idle one of the same id.
@@ -260,6 +318,11 @@ func (ac *agentConn) HandleRequest(ctx context.Context, method string, params js
 		if err != nil {
 			return nil, err
 		}
+		if !ac.replayOnResume() {
+			// v1: replayFrom is not a v1 field, and a v1 resume MUST NOT
+			// replay, so it is ignored like any unknown field.
+			req.ReplayFrom = nil
+		}
 		if rf := req.ReplayFrom; rf != nil && rf.Type != ReplayFromStart && !slices.Contains(ac.srv.opts.ReplayCursors, rf.Type) {
 			return nil, ErrInvalidParams("unsupported replayFrom type " + rf.Type)
 		}
@@ -298,19 +361,28 @@ func (ac *agentConn) HandleRequest(ctx context.Context, method string, params js
 		if err != nil {
 			return nil, err
 		}
-		s.cancelTurn()
+		s.close()
 		ac.detach(s)
 		return struct{}{}, closer.CloseSession(ctx, s)
 	case MethodSessionPrompt:
+		t, _ := ctx.Value(ticketKey{}).(*ticket)
 		req, err := decode[PromptRequest](params)
 		if err != nil {
+			if t != nil {
+				t.s.dequeue(t)
+			}
 			return nil, err
 		}
-		s, err := ac.session(req.SessionID)
-		if err != nil {
-			return nil, err
+		if t == nil {
+			// The session was not there when the prompt arrived; it may have
+			// been attached since (a load or resume answered meanwhile).
+			s, err := ac.session(req.SessionID)
+			if err != nil {
+				return nil, err
+			}
+			t = s.enqueue()
 		}
-		return s.prompt(ctx, req)
+		return t.s.prompt(ctx, t, req)
 	case MethodSessionSetMode:
 		setter, ok := a.(ModeSetter)
 		if !ok {
@@ -388,6 +460,7 @@ func (ac *agentConn) initialize(params json.RawMessage) (any, error) {
 	}
 	ac.mu.Lock()
 	ac.initialized, ac.client = true, req.ClientCapabilities
+	ac.version = ProtocolV1
 	ac.mu.Unlock()
 	return InitializeResponse{
 		// v1 negotiation: the agent answers with the version it speaks, and a
@@ -426,7 +499,16 @@ type Session struct {
 
 	mu     sync.Mutex
 	turn   context.CancelFunc
-	cancel bool // the current turn was cancelled by the client
+	cancel bool      // the current turn was cancelled by the client
+	queue  []*ticket // admitted prompts in wire order; queue[0] may run
+	closed bool      // session/close: held prompts find the session gone
+}
+
+// ticket is one prompt's place in its session's queue.
+type ticket struct {
+	s     *Session
+	ready chan struct{} // closed when the ticket reaches the head
+	woken bool
 }
 
 // ID is the session id.
@@ -513,7 +595,54 @@ func (s *Session) Notify(ctx context.Context, method string, params any) error {
 func (s *Session) busy() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.turn != nil
+	return s.turn != nil || len(s.queue) > 0
+}
+
+func (s *Session) enqueue() *ticket {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t := &ticket{s: s, ready: make(chan struct{})}
+	s.queue = append(s.queue, t)
+	if len(s.queue) == 1 || s.closed {
+		t.wake()
+	}
+	return t
+}
+
+// wake lets t run; s.mu is held.
+func (t *ticket) wake() {
+	if !t.woken {
+		t.woken = true
+		close(t.ready)
+	}
+}
+
+func (s *Session) dequeue(t *ticket) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := slices.Index(s.queue, t)
+	if i < 0 {
+		return
+	}
+	s.queue = slices.Delete(s.queue, i, i+1)
+	if i == 0 && len(s.queue) > 0 {
+		s.queue[0].wake()
+	}
+}
+
+// close cancels the turn in progress and wakes every held prompt, which then
+// answers that the session is gone.
+func (s *Session) close() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.closed = true
+	if s.turn != nil {
+		s.cancel = true
+		s.turn()
+	}
+	for _, t := range s.queue {
+		t.wake()
+	}
 }
 
 func (s *Session) cancelTurn() {
@@ -525,13 +654,19 @@ func (s *Session) cancelTurn() {
 	}
 }
 
-func (s *Session) prompt(ctx context.Context, req PromptRequest) (any, error) {
+func (s *Session) prompt(ctx context.Context, t *ticket, req PromptRequest) (any, error) {
+	defer s.dequeue(t)
+	select {
+	case <-t.ready:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 	turnCtx, stop := context.WithCancel(ctx)
 	defer stop()
 	s.mu.Lock()
-	if s.turn != nil {
+	if s.closed {
 		s.mu.Unlock()
-		return nil, NewError(CodeInvalidRequest, "session "+s.id+" already has a turn in progress")
+		return nil, ErrUnknownSession(s.id)
 	}
 	s.turn, s.cancel = stop, false
 	s.mu.Unlock()

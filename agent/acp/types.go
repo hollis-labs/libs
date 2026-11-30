@@ -69,7 +69,7 @@ func IsExtensionMethod(method string) bool { return len(method) > 1 && method[0]
 type Implementation struct {
 	Name    string `json:"name"`
 	Title   string `json:"title,omitempty"`
-	Version string `json:"version,omitempty"`
+	Version string `json:"version"`
 }
 
 // FileSystemCapability is the client's v1 fs support.
@@ -111,6 +111,33 @@ type SessionCapabilities struct {
 	Close  *Capability `json:"close,omitempty"`
 	Resume *Capability `json:"resume,omitempty"`
 	Meta   Meta        `json:"_meta,omitempty"`
+}
+
+// MetaResumeReplay is the sessionCapabilities.resume._meta key under which an
+// agent serving v1 says it honours replayFrom on session/resume. replayFrom is
+// v2's; a v1 resume MUST NOT replay, so on a v1 connection replay is in play
+// only when the agent advertises this. Its value is a ResumeReplay.
+const MetaResumeReplay = "com.github.hollis-labs.acp/replay"
+
+// ResumeReplay is the value under MetaResumeReplay: the replayFrom types the
+// agent serves.
+type ResumeReplay struct {
+	Cursors []string `json:"cursors"`
+}
+
+// ReplayOnResume reports whether session/resume honours replayFrom on a
+// connection that negotiated protocol version: always from v2, and on v1 only
+// when the agent advertises resume with MetaResumeReplay.
+func (c AgentCapabilities) ReplayOnResume(version int) bool {
+	r := c.SessionCapabilities.Resume
+	if r == nil {
+		return false
+	}
+	if version >= ProtocolV2 {
+		return true
+	}
+	_, ok := r.Meta[MetaResumeReplay]
+	return ok
 }
 
 // AgentCapabilities are what the agent offers the client. Meta is where an
@@ -161,10 +188,20 @@ type NameValue struct {
 	Value string `json:"value"`
 }
 
+// MCP server transport types. A stdio server has Type "" (v1's shape, with no
+// type field) or MCPStdio (v2 requires it; v1 allows it); either is stdio.
+const (
+	MCPStdio = "stdio"
+	MCPHTTP  = "http"
+	MCPSSE   = "sse"
+)
+
 // MCPServer is one MCP server the client hands an agent for a session. Type is
-// empty for stdio (Command, Args, Env) and "http" or "sse" for a remote server
-// (URL, Headers). The JSON shape is ACP's: args, env and headers are always
-// arrays.
+// "" or "stdio" for a stdio server (Command, Args, Env) and "http" or "sse" for
+// a remote server (URL, Headers). Type is kept as received and written back as
+// it is, so a v1 server stays untyped and a v2 one keeps "type":"stdio"; both
+// shapes are valid v1. The JSON shape is ACP's: args, env and headers are
+// always arrays.
 type MCPServer struct {
 	Type    string      `json:"type,omitempty"`
 	Name    string      `json:"name"`
@@ -179,14 +216,15 @@ type MCPServer struct {
 // MarshalJSON writes the shape ACP requires: a stdio server always carries
 // args and env, a remote one always carries headers.
 func (s MCPServer) MarshalJSON() ([]byte, error) {
-	if s.Type == "" {
+	if s.IsStdio() {
 		w := struct {
+			Type    string      `json:"type,omitempty"`
 			Name    string      `json:"name"`
 			Command string      `json:"command"`
 			Args    []string    `json:"args"`
 			Env     []NameValue `json:"env"`
 			Meta    Meta        `json:"_meta,omitempty"`
-		}{s.Name, s.Command, orEmpty(s.Args), orEmpty(s.Env), s.Meta}
+		}{s.Type, s.Name, s.Command, orEmpty(s.Args), orEmpty(s.Env), s.Meta}
 		return json.Marshal(w)
 	}
 	w := struct {
@@ -206,16 +244,20 @@ func orEmpty[T any](s []T) []T {
 	return s
 }
 
+// IsStdio reports whether the server is a stdio server: Type "" or "stdio".
+func (s MCPServer) IsStdio() bool { return s.Type == "" || s.Type == MCPStdio }
+
 // Validate checks one server: a name, and the fields of its transport.
 func (s MCPServer) Validate() error {
 	switch {
 	case s.Name == "":
 		return errors.New("mcp server without a name")
-	case s.Type == "" && s.Command == "":
+	case s.IsStdio() && s.Command == "":
 		return errors.New("stdio mcp server " + s.Name + " without a command")
-	case s.Type != "" && s.Type != "http" && s.Type != "sse":
+	case s.IsStdio():
+	case s.Type != MCPHTTP && s.Type != MCPSSE:
 		return errors.New("mcp server " + s.Name + " has unknown type " + s.Type)
-	case s.Type != "" && s.URL == "":
+	case s.URL == "":
 		return errors.New("mcp server " + s.Name + " without a url")
 	}
 	return nil
