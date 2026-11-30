@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Deprecated: use Nanite (github.com/hollis-labs/nanite) as the agent host. The module is not removed yet; removal is a separate decision. A release is needed for the go.mod deprecation to reach `go get` users.
+
 ## [0.1.1] - 2026-11-20
 
 - A model stream busy writing a long tool input (or thinking) is no longer given up as
