@@ -30,3 +30,7 @@
     during a turn is held and run in wire order instead of refused with
     `-32600`; `ErrUnknownSession` carries `data.sessionId`;
     `Implementation.version` is always written.
+  - Review fixes (#191): conformance step 3 requires `cancelled` exactly;
+    step 6 (`ResumeWithSessionResume`) asserts on the raw frames, requires
+    exactly one `replay_complete` when replay is in play, and requires no
+    replay from a v1 agent that does not advertise it (`EchoV1Target`).

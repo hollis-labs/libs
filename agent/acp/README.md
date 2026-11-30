@@ -35,10 +35,11 @@ Add `SessionLoader`, `SessionResumer`, `SessionLister`, `SessionCloser`,
 the server advertises and serves them. `session/cancel` cancels `Prompt`'s
 context, and the server always answers a cancelled turn with
 `stopReason: "cancelled"`. A prompt sent during a turn is held and runs after
-it; a `session/cancel` or `session/close` answers held prompts `-32800`. `session/resume` honours `replayFrom` (a v2 field) on a v1 connection only
-when `ServerOptions.ResumeReplay` advertises it. Extensions go in `ServerOptions.CapabilityMeta`
-under reverse-DNS keys; their `_`-prefixed methods go through
-`ExtensionHandler`.
+it; a `session/cancel` or `session/close` answers held prompts `-32800`.
+`session/resume` honours `replayFrom` (a v2 field) on a v1 connection only
+when `ServerOptions.ResumeReplay` advertises it. Extensions go in
+`ServerOptions.CapabilityMeta` under reverse-DNS keys; their `_`-prefixed
+methods go through `ExtensionHandler`.
 
 ## Conformance
 
@@ -61,7 +62,10 @@ The harness runs these steps in order:
 3. A cancelled turn.
 4. A killed process.
 5. A resume in a new process, with `session/load`.
-6. A resume with `session/resume` and `replayFrom`.
+6. A resume with `session/resume`: with `replayFrom` and exactly one
+   `replay_complete` when the agent replays on resume (v2, or it advertises
+   `acp.MetaResumeReplay`); without replay for a plain v1 agent, which must
+   not replay. Checked on the raw frames.
 
 Each turn is decoded by the chatstream ACP decoder and checked with the
 chatstream conformance kit. The agent's stdio is recorded byte for byte by a

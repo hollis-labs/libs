@@ -17,7 +17,7 @@ import (
 
 // The environment Main reads in a re-executed test binary.
 const (
-	envRole    = "ACPTEST_ROLE"     // "echo" or "tap"
+	envRole    = "ACPTEST_ROLE"     // "echo", "echo-v1" or "tap"
 	envStore   = "ACPTEST_STORE"    // echo: the session directory
 	envTapArgv = "ACPTEST_TAP_ARGV" // tap: JSON argv of the agent to run
 	envTapDir  = "ACPTEST_TAP_DIR"  // tap: where in.ndjson and out.ndjson go
@@ -50,6 +50,9 @@ func Main() {
 	case "echo":
 		err := NewEchoServer(os.Getenv(envStore)).Serve(context.Background(), acp.NewStdioTransport(os.Stdin, os.Stdout))
 		exit(err)
+	case "echo-v1":
+		err := NewEchoServerV1(os.Getenv(envStore)).Serve(context.Background(), acp.NewStdioTransport(os.Stdin, os.Stdout))
+		exit(err)
 	case "tap":
 		os.Exit(tap())
 	default:
@@ -69,6 +72,11 @@ func exit(err error) {
 // from this test binary (which must call Main).
 func EchoCommand(store string) (argv, env []string) {
 	return []string{testBinary()}, []string{envRole + "=echo", envStore + "=" + store}
+}
+
+// EchoV1Command is EchoCommand for the strict v1 echo agent (NewEchoServerV1).
+func EchoV1Command(store string) (argv, env []string) {
+	return []string{testBinary()}, []string{envRole + "=echo-v1", envStore + "=" + store}
 }
 
 func testBinary() string {

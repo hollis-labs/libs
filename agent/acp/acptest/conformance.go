@@ -54,6 +54,13 @@ func EchoTarget(store string) Target {
 	return Target{Command: argv, Env: env}
 }
 
+// EchoV1Target is the strict v1 echo agent (no replay on resume), run from
+// this test binary over store.
+func EchoV1Target(store string) Target {
+	argv, env := EchoV1Command(store)
+	return Target{Command: argv, Env: env}
+}
+
 // RunClientConformance drives target with the libs ACP client role
 // (harness/core/adapters/acp's NDJSONBridgeClient) and decodes every turn
 // with the chatstream ACP decoder, through:
@@ -64,8 +71,14 @@ func EchoTarget(store string) Target {
 //  4. a process restart (the agent is killed, not closed),
 //  5. a resume in a new process: session/load when the agent advertises
 //     loadSession (v1), then a turn in the resumed session, and
-//  6. session/resume with replayFrom {"type":"start"} (v2-ready) through this
-//     module's own client role, when the agent advertises resume.
+//  6. session/resume through this module's own client role, when the agent
+//     advertises resume. With replay in play (v2, or the agent advertises
+//     acp.MetaResumeReplay) it resumes with replayFrom {"type":"start"} and
+//     requires the history and then exactly one replay_complete before the
+//     response. Otherwise (a v1 agent, which MUST NOT replay on resume) it
+//     resumes without replayFrom and requires no replay. Either way a turn in
+//     the resumed session must then end with end_turn. Both are checked on
+//     the raw frames.
 //
 // The agent's stdio is recorded by a tap process, so the test binary must
 // call Main from TestMain. Steps 5 and 6 together need at least one of
@@ -104,7 +117,7 @@ func RunClientConformance(t *testing.T, target Target) {
 		{"Cancel", r.cancel},
 		{"ProcessRestart", r.restart},
 		{"ResumeWithSessionLoad", r.load},
-		{"ResumeWithReplayFrom", r.resume},
+		{"ResumeWithSessionResume", r.resume},
 	}
 	for _, s := range steps {
 		if !t.Run(s.name, s.fn) {
@@ -452,8 +465,8 @@ func (r *run) cancel(t *testing.T) {
 			t.Fatalf("Cancel: %v", err)
 		}
 	})
-	if got := stopReason(end); !strings.HasPrefix(got, "cancel") {
-		t.Errorf("cancelled turn ended %q, want cancelled", got)
+	if got := stopReason(end); got != string(acp.StopCancelled) {
+		t.Errorf("cancelled turn ended %q, want %q", got, acp.StopCancelled)
 	}
 	if last := evs[len(evs)-1]; last.Verb != chatstream.VerbRunAbort {
 		t.Errorf("decoded cancelled turn ended with %s, want run.abort", last.Verb)
@@ -557,26 +570,84 @@ func replayed(frames [][]byte, sessionID, text string) bool {
 	return false
 }
 
-// recorder is a ClientHandler that keeps every update and allows every
-// permission request.
-type recorder struct {
-	mu      sync.Mutex
-	updates []acp.SessionNotification
-}
+// allowAll is a ClientHandler that allows every permission request. Step 6
+// asserts on the wire frames, not on what the handler sees.
+type allowAll struct{}
 
-func (c *recorder) SessionUpdate(_ context.Context, n acp.SessionNotification) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.updates = append(c.updates, n)
-}
+func (allowAll) SessionUpdate(context.Context, acp.SessionNotification) {}
 
-func (c *recorder) RequestPermission(_ context.Context, req acp.RequestPermissionRequest) (acp.RequestPermissionResponse, error) {
+func (allowAll) RequestPermission(_ context.Context, req acp.RequestPermissionRequest) (acp.RequestPermissionResponse, error) {
 	for _, o := range req.Options {
 		if o.Kind == acp.PermissionAllowOnce {
 			return acp.Selected(o.OptionID), nil
 		}
 	}
 	return acp.Cancelled(), nil
+}
+
+// wireTap records a connection's frames in wire order.
+type wireTap struct {
+	mu     sync.Mutex
+	frames []tapped
+}
+
+type tapped struct {
+	dir  acp.Direction
+	data []byte
+}
+
+func (w *wireTap) observe(dir acp.Direction, frame []byte) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.frames = append(w.frames, tapped{dir, slices.Clone(frame)})
+}
+
+// between returns the inbound session/update notifications that arrived after
+// the outbound request for method and before its response, and whether the
+// response arrived.
+func (w *wireTap) between(method string) ([]acp.SessionNotification, bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	var id *acp.ID
+	var updates []acp.SessionNotification
+	for _, fr := range w.frames {
+		f, err := acp.DecodeFrame(fr.data)
+		if err != nil {
+			continue
+		}
+		switch {
+		case id == nil:
+			if fr.dir == acp.Outbound && f.Kind == acp.FrameRequest && f.Method == method {
+				id = &f.ID
+			}
+		case fr.dir == acp.Inbound && f.Kind == acp.FrameResponse && f.ID.String() == id.String():
+			return updates, true
+		case fr.dir == acp.Inbound && f.Kind == acp.FrameNotification && f.Method == acp.MethodSessionUpdate:
+			var n acp.SessionNotification
+			if json.Unmarshal(f.Params, &n) == nil {
+				updates = append(updates, n)
+			}
+		}
+	}
+	return updates, false
+}
+
+// count returns how many inbound session/update frames are of kind.
+func (w *wireTap) count(kind string) int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	n := 0
+	for _, fr := range w.frames {
+		f, err := acp.DecodeFrame(fr.data)
+		if err != nil || fr.dir != acp.Inbound || f.Method != acp.MethodSessionUpdate {
+			continue
+		}
+		var sn acp.SessionNotification
+		if json.Unmarshal(f.Params, &sn) == nil && sn.Update.Kind == kind {
+			n++
+		}
+	}
+	return n
 }
 
 func (r *run) resume(t *testing.T) {
@@ -593,41 +664,59 @@ func (r *run) resume(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := &recorder{}
-	c := acp.NewClientConn(proc, h, acp.ConnOptions{})
+	tap := &wireTap{}
+	c := acp.NewClientConn(proc, allowAll{}, acp.ConnOptions{Observe: tap.observe})
 	defer func() {
 		_ = c.Close()
 		_ = proc.Wait()
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), stepTimeout)
 	defer cancel()
-	if _, err := c.Initialize(ctx, acp.InitializeRequest{ClientInfo: &acp.Implementation{Name: "acptest"}}); err != nil {
+	init, err := c.Initialize(ctx, acp.InitializeRequest{ClientInfo: &acp.Implementation{Name: "acptest", Version: "0"}})
+	if err != nil {
 		t.Fatalf("initialize: %v", err)
 	}
 	var servers []acp.MCPServer
 	for _, s := range r.target.MCPServers {
 		servers = append(servers, FromHarnessMCPServer(s))
 	}
-	if _, err := c.ResumeSession(ctx, acp.ResumeSessionRequest{
-		SessionID: r.sessionID, Cwd: r.target.Cwd, MCPServers: servers,
-		ReplayFrom: &acp.ReplayFrom{Type: acp.ReplayFromStart},
-	}); err != nil {
-		t.Fatalf("session/resume: %v", err)
+	req := acp.ResumeSessionRequest{SessionID: r.sessionID, Cwd: r.target.Cwd, MCPServers: servers}
+	replay := init.AgentCapabilities.ReplayOnResume(init.ProtocolVersion)
+	if replay {
+		req.ReplayFrom = &acp.ReplayFrom{Type: acp.ReplayFromStart}
 	}
-	h.mu.Lock()
-	updates := slices.Clone(h.updates)
-	h.mu.Unlock()
-	if len(updates) == 0 || updates[len(updates)-1].Update.Kind != acp.UpdateReplayComplete {
-		t.Fatalf("session/resume with replayFrom: the last update before the response is not replay_complete (%d updates)", len(updates))
+	t.Logf("protocol %d, replay on resume: %v", init.ProtocolVersion, replay)
+	if _, err := c.ResumeSession(ctx, req); err != nil {
+		t.Fatalf("session/resume (replay %v): %v", replay, err)
 	}
-	found := false
-	for _, n := range updates {
-		if n.SessionID == r.sessionID && n.Update.Kind == acp.UpdateUserMessageChunk && n.Update.Content != nil && n.Update.Content.Text == r.firstText {
-			found = true
+	updates, answered := tap.between(acp.MethodSessionResume)
+	if !answered {
+		t.Fatal("no session/resume request and response on the wire")
+	}
+	completes := tap.count(acp.UpdateReplayComplete)
+	if replay {
+		if completes != 1 {
+			t.Errorf("session/resume with replayFrom sent %d replay_complete updates, want exactly 1", completes)
 		}
-	}
-	if !found {
-		t.Errorf("session/resume did not replay the user prompt %q", r.firstText)
+		if len(updates) == 0 || updates[len(updates)-1].Update.Kind != acp.UpdateReplayComplete {
+			t.Errorf("session/resume with replayFrom: the last session/update before the response is not replay_complete (%d updates)", len(updates))
+		}
+		if !slices.ContainsFunc(updates, func(n acp.SessionNotification) bool {
+			return n.SessionID == r.sessionID && n.Update.Kind == acp.UpdateUserMessageChunk && n.Update.Content != nil && n.Update.Content.Text == r.firstText
+		}) {
+			t.Errorf("session/resume did not replay the user prompt %q", r.firstText)
+		}
+	} else {
+		// v1: a resume MUST NOT replay the conversation.
+		if completes != 0 {
+			t.Errorf("v1 session/resume sent %d replay_complete updates, want none", completes)
+		}
+		for _, n := range updates {
+			switch n.Update.Kind {
+			case acp.UpdateUserMessageChunk, acp.UpdateAgentMessageChunk, acp.UpdateAgentThoughtChunk, acp.UpdateToolCall, acp.UpdateToolCallUpdate:
+				t.Errorf("v1 session/resume replayed a %s update before its response", n.Update.Kind)
+			}
+		}
 	}
 	resp, err := c.Prompt(ctx, acp.PromptRequest{SessionID: r.sessionID, Prompt: []acp.ContentBlock{acp.TextBlock(r.target.Prompt)}})
 	if err != nil || resp.StopReason != acp.StopEndTurn {

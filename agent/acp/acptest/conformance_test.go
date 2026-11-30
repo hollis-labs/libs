@@ -15,3 +15,9 @@ func TestMain(m *testing.M) {
 func TestEchoAgentClientConformance(t *testing.T) {
 	acptest.RunClientConformance(t, acptest.EchoTarget(t.TempDir()))
 }
+
+// A v1 agent that does not advertise replay: step 6 resumes without
+// replayFrom and requires no replay.
+func TestEchoV1AgentClientConformance(t *testing.T) {
+	acptest.RunClientConformance(t, acptest.EchoV1Target(t.TempDir()))
+}

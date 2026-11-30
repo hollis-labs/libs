@@ -4,7 +4,8 @@
 // ACP client role (harness/core/adapters/acp) and decodes every turn with the
 // chatstream ACP decoder: a new session with cwd and mcpServers, a turn with
 // one permission request, a cancelled turn, a killed process, and a resume in a
-// new process (session/load, then session/resume with replayFrom). A tap
+// new process (session/load, then session/resume, with replayFrom when the
+// agent replays on resume and without it for a plain v1 agent). A tap
 // process records the agent's stdio byte for byte, so the checks read the wire
 // itself, not the client's view of it.
 //
