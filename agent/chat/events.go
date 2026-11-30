@@ -36,6 +36,11 @@ const (
 	// decision ("allow" or "deny"), scope, attachment (who answered) and
 	// reason ("expired" when nobody did).
 	ActivityApproval = "chat.approval"
+	// ActivitySteer: the owner's message reached the active run without
+	// stopping it (see [Service.SteerAs]). It belongs to its run. Value: text,
+	// attachment, and request_id when the client sent one. A client shows it
+	// as the owner's message at this point of the run.
+	ActivitySteer = "chat.steer"
 )
 
 // Abort reasons the Service uses on a run.abort it publishes itself.

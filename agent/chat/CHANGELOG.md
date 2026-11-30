@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.4.0
+
+- Send now: `POST /conversations/{id}/turns` takes `delivery: "now"` and
+  `Service.SteerAs` hands the owner's message to the active run without
+  stopping it, through the new optional `chat.Steerer` on a `Run`. The run
+  carries a `chat.steer` activity with the text; the receipt names that run.
+  With no active run, or when the runner says its turn has just ended, the text
+  becomes an ordinary turn. `Info.Steer` and `capabilities.steer` say whether a
+  conversation offers it (never with an `Intercept`). New error
+  `ErrSteerUnsupported` (`409 steer_unsupported`).
+- An observed run's `run.start` carries `meta.origin: "runner"` and the turn's
+  meta keys, so a run the runner started with no user message is marked.
+- `Service.Notify` publishes a host's own conversation-level activity (a kind
+  not under `chat.`), for example an agent's background work.
+
 ## v0.3.1
 
 - `History` of a conversation with no runs answers `"events": []`, not `null`.

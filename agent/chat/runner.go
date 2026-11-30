@@ -60,10 +60,22 @@ type Run interface {
 	Answer(ctx context.Context, approvalID string, decision Decision) error
 }
 
+// Steerer is implemented by a [Run] that can take the owner's message while
+// it works, without stopping: the agent reads it at its next step. It must
+// never be implemented as a cancel followed by a new turn.
+type Steerer interface {
+	// Steer hands text to the turn in progress. It returns false and no error
+	// when the runner has no turn in progress to take it (the turn has just
+	// ended on the runner's side); the Service then submits the text as a new
+	// turn.
+	Steer(ctx context.Context, text string) (bool, error)
+}
+
 // Info is what a runner reports about itself and a conversation it serves.
 type Info struct {
 	Deltas    bool   // false when the runner yields whole messages only
 	Approvals bool   // false when the runner never raises approval.request
+	Steer     bool   // true when its runs are Steerers (see [Service.SteerAs])
 	RunnerRef string // the runner's own reference for this conversation
 }
 
