@@ -30,6 +30,10 @@
 //   - [LinkProvider]: URL fetching. [NewLocalLinkProvider] fetches directly;
 //     a model-backed or hosted fallback is another LinkProvider.
 //
+// The local link fetcher ([NewLocalLinkProvider]) fetches any URL it is given,
+// so SSRF protection (blocking private and loopback addresses) is the
+// caller's job.
+//
 // External programs (tesseract, pdftotext, ocrmypdf, yt-dlp, swift) are
 // optional: when one is missing the extractor falls back or reports it in the
 // result metadata.

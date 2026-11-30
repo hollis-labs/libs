@@ -69,7 +69,15 @@ func (t TesseractOCR) Recognize(ctx context.Context, path string) (string, strin
 	if err != nil {
 		return "", "", fmt.Errorf("tesseract unavailable: %w", err)
 	}
-	cmd := exec.CommandContext(ctx, bin, path, "stdout")
+	// tesseract takes "imagename outputbase" and is not guaranteed to honour
+	// "--", so make a dash-leading path unambiguous by absolutizing it.
+	arg := path
+	if abs, aerr := filepath.Abs(path); aerr == nil {
+		arg = abs
+	} else if strings.HasPrefix(path, "-") {
+		arg = "./" + path
+	}
+	cmd := exec.CommandContext(ctx, bin, arg, "stdout")
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
 	cmd.Stdout = &stdout

@@ -55,7 +55,7 @@ type Provenance struct {
 	// Adapter is the source adapter that observed the item.
 	Adapter AdapterVersion `json:"adapter"`
 	// Canonicalizer, when set, is what derived CanonicalURL or Locator.
-	Canonicalizer AdapterVersion `json:"canonicalizer,omitempty"`
+	Canonicalizer AdapterVersion `json:"canonicalizer"`
 	// SubmittedURL is the address a client submitted, if any.
 	SubmittedURL string `json:"submitted_url,omitempty"`
 	// CanonicalURL is the normalized address, if any.

@@ -4,6 +4,20 @@ This module is versioned independently with `core/extract/vX.Y.Z` tags.
 
 ## Unreleased
 
+### Security
+
+- yt-dlp calls pass the URL after `--`, and `ExtractVideoTranscript`, the
+  yt-dlp fallback and `IsVideoTranscriptCandidateURL` accept only absolute
+  http(s) URLs with a host (argument injection fix).
+- `TesseractOCR` passes an absolute image path so a leading `-` is never an
+  option.
+- YouTube response reads are capped at 16 MiB; DOCX zip entries at 32 MiB.
+
+### Changed
+
+- PDF extraction through the dispatcher uses the caller's context for
+  pdftotext and ocrmypdf timeouts.
+
 ### Added
 
 - `Extractor`, `Input`, `Result`, `Entity`, `Asset` and `New`: one extraction

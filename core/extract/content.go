@@ -46,12 +46,16 @@ func ExtractArticle(body []byte, sourceURL string) (ExtractedContent, error) {
 }
 
 func ExtractPDF(body []byte) (ExtractedContent, error) {
+	return extractPDF(context.Background(), body)
+}
+
+func extractPDF(ctx context.Context, body []byte) (ExtractedContent, error) {
 	embedded, embeddedErr := extractPDFEmbedded(body)
 	if embeddedErr == nil && strings.TrimSpace(embedded.Text) != "" {
 		embedded.Metadata["extractor"] = "ledongthuc/pdf"
 		return embedded, nil
 	}
-	external, externalErr := extractPDFWithPDFToText(body)
+	external, externalErr := extractPDFWithPDFToText(ctx, body)
 	if externalErr == nil && strings.TrimSpace(external.Text) != "" {
 		external.Metadata["extractor"] = "pdftotext"
 		if embeddedErr != nil {
@@ -59,7 +63,7 @@ func ExtractPDF(body []byte) (ExtractedContent, error) {
 		}
 		return external, nil
 	}
-	ocr, ocrErr := extractPDFWithOCRMyPDF(body)
+	ocr, ocrErr := extractPDFWithOCRMyPDF(ctx, body)
 	if ocrErr == nil && strings.TrimSpace(ocr.Text) != "" {
 		ocr.Metadata["extractor"] = "ocrmypdf"
 		if embeddedErr != nil {
@@ -155,7 +159,7 @@ func extractPDFPageSnippets(reader *pdf.Reader, limit int) ([]map[string]any, in
 	return out, textPages, nil
 }
 
-func extractPDFWithPDFToText(body []byte) (ExtractedContent, error) {
+func extractPDFWithPDFToText(ctx context.Context, body []byte) (ExtractedContent, error) {
 	path, err := exec.LookPath(pdftotextCommand)
 	if err != nil {
 		return ExtractedContent{}, fmt.Errorf("pdftotext unavailable: %w", err)
@@ -170,7 +174,7 @@ func extractPDFWithPDFToText(body []byte) (ExtractedContent, error) {
 	if err := os.WriteFile(pdfPath, body, 0o600); err != nil {
 		return ExtractedContent{}, fmt.Errorf("write temp pdf: %w", err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, "-q", pdfPath, "-")
 	var stdout bytes.Buffer
@@ -191,7 +195,7 @@ func extractPDFWithPDFToText(body []byte) (ExtractedContent, error) {
 	}, nil
 }
 
-func extractPDFWithOCRMyPDF(body []byte) (ExtractedContent, error) {
+func extractPDFWithOCRMyPDF(ctx context.Context, body []byte) (ExtractedContent, error) {
 	path, err := exec.LookPath(ocrmypdfCommand)
 	if err != nil {
 		return ExtractedContent{}, fmt.Errorf("ocrmypdf unavailable: %w", err)
@@ -207,7 +211,7 @@ func extractPDFWithOCRMyPDF(body []byte) (ExtractedContent, error) {
 	if err := os.WriteFile(inputPath, body, 0o600); err != nil {
 		return ExtractedContent{}, fmt.Errorf("write temp pdf for ocrmypdf: %w", err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, "--skip-text", "--force-ocr", "--sidecar", "-", inputPath, outputPath)
 	var stdout bytes.Buffer
@@ -236,7 +240,7 @@ func extractPDFWithOCRMyPDF(body []byte) (ExtractedContent, error) {
 	if err == nil && strings.TrimSpace(result.Text) != "" {
 		return result, nil
 	}
-	fallback, fallbackErr := extractPDFWithPDFToText(ocrPDF)
+	fallback, fallbackErr := extractPDFWithPDFToText(ctx, ocrPDF)
 	if fallbackErr == nil && strings.TrimSpace(fallback.Text) != "" {
 		return fallback, nil
 	}

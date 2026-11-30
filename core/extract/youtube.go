@@ -134,6 +134,9 @@ func IsYouTubeURL(rawURL string) bool {
 	return strings.Contains(host, "youtube.com") || strings.Contains(host, "youtu.be")
 }
 
+// maxYouTubeResponseBytes caps each watch-page and caption response read.
+const maxYouTubeResponseBytes = 16 << 20 // 16 MiB
+
 func fetchYouTubeOEmbed(ctx context.Context, client *http.Client, videoID, userAgent string) (title, author string, err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf(youtubeOEmbedBase, videoID), nil)
 	if err != nil {
@@ -154,7 +157,7 @@ func fetchYouTubeOEmbed(ctx context.Context, client *http.Client, videoID, userA
 		Title      string `json:"title"`
 		AuthorName string `json:"author_name"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxYouTubeResponseBytes)).Decode(&data); err != nil {
 		return "", "", err
 	}
 	return strings.TrimSpace(data.Title), strings.TrimSpace(data.AuthorName), nil
@@ -176,7 +179,7 @@ func fetchYouTubeWatchTranscript(ctx context.Context, client *http.Client, video
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return "", "", "", "", fmt.Errorf("youtube watch status %d", resp.StatusCode)
 	}
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxYouTubeResponseBytes))
 	if err != nil {
 		return "", "", "", "", err
 	}
@@ -202,7 +205,7 @@ func fetchYouTubeWatchTranscript(ctx context.Context, client *http.Client, video
 	if resp2.StatusCode < 200 || resp2.StatusCode >= 300 {
 		return title, description, "", "", fmt.Errorf("youtube caption status %d", resp2.StatusCode)
 	}
-	captionBody, err := io.ReadAll(resp2.Body)
+	captionBody, err := io.ReadAll(io.LimitReader(resp2.Body, maxYouTubeResponseBytes))
 	if err != nil {
 		return title, description, "", "", err
 	}
@@ -274,6 +277,9 @@ func parseTimedTextXML(body []byte) string {
 }
 
 func extractYouTubeTranscriptWithYTDLP(ctx context.Context, rawURL string) (YouTubeTranscript, error) {
+	if !isHTTPURL(rawURL) {
+		return YouTubeTranscript{}, fmt.Errorf("yt-dlp: not an absolute http(s) URL")
+	}
 	path, err := exec.LookPath(ytDLPCommand)
 	if err != nil {
 		return YouTubeTranscript{}, fmt.Errorf("yt-dlp unavailable: %w", err)
@@ -293,6 +299,7 @@ func extractYouTubeTranscriptWithYTDLP(ctx context.Context, rawURL string) (YouT
 		"--sub-lang", "en.*",
 		"--sub-format", "vtt",
 		"--output", filepath.Join(tempDir, "%(id)s.%(ext)s"),
+		"--",
 		rawURL,
 	)
 	var stdout bytes.Buffer

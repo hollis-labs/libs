@@ -172,7 +172,7 @@ func (e *defaultExtractor) fromPath(ctx context.Context, path, mimeType, kind st
 		if err != nil {
 			return ExtractedContent{}, fmt.Errorf("read pdf: %w", err)
 		}
-		return ExtractPDF(body)
+		return extractPDF(ctx, body)
 	}
 	if kind == "" && strings.HasPrefix(baseMIME(mimeType), "image/") {
 		kind = "image"
@@ -211,7 +211,7 @@ func (e *defaultExtractor) fromBytes(ctx context.Context, in Input) (ExtractedCo
 	mt := baseMIME(in.MIME)
 	switch {
 	case mt == "application/pdf" || in.Kind == "pdf":
-		return ExtractPDF(in.Bytes)
+		return extractPDF(ctx, in.Bytes)
 	case mt == "text/html" || mt == "application/xhtml+xml":
 		return ExtractArticle(in.Bytes, in.URL)
 	}

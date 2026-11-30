@@ -181,6 +181,9 @@ func parseYAMLFrontmatter(body string) (map[string]any, string) {
 	return parsed, content
 }
 
+// maxDOCXEntryBytes caps the uncompressed size read from one DOCX zip entry.
+const maxDOCXEntryBytes = 32 << 20 // 32 MiB
+
 func readZipFile(reader *zip.Reader, name string) ([]byte, error) {
 	for _, file := range reader.File {
 		if file.Name != name {
@@ -191,7 +194,17 @@ func readZipFile(reader *zip.Reader, name string) ([]byte, error) {
 			return nil, err
 		}
 		defer rc.Close()
-		return io.ReadAll(rc)
+		if file.UncompressedSize64 > maxDOCXEntryBytes {
+			return nil, fmt.Errorf("%s too large (%d bytes)", name, file.UncompressedSize64)
+		}
+		data, err := io.ReadAll(io.LimitReader(rc, maxDOCXEntryBytes+1))
+		if err != nil {
+			return nil, err
+		}
+		if len(data) > maxDOCXEntryBytes {
+			return nil, fmt.Errorf("%s too large", name)
+		}
+		return data, nil
 	}
 	return nil, fmt.Errorf("missing %s", name)
 }

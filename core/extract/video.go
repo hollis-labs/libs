@@ -21,7 +21,22 @@ var knownVideoHosts = []string{
 	"tiktok.com",
 }
 
+// isHTTPURL reports whether rawURL is an absolute http or https URL with a
+// host. Anything else (including scheme-less values starting with "-") is
+// never handed to an external program.
+func isHTTPURL(rawURL string) bool {
+	u, err := neturl.Parse(rawURL)
+	if err != nil {
+		return false
+	}
+	scheme := strings.ToLower(u.Scheme)
+	return (scheme == "http" || scheme == "https") && u.Hostname() != ""
+}
+
 func IsVideoTranscriptCandidateURL(rawURL string) bool {
+	if !isHTTPURL(rawURL) {
+		return false
+	}
 	u, err := neturl.Parse(rawURL)
 	if err != nil {
 		return false
@@ -40,6 +55,9 @@ func IsVideoTranscriptCandidateURL(rawURL string) bool {
 }
 
 func ExtractVideoTranscript(ctx context.Context, rawURL string) (ExtractedContent, error) {
+	if !isHTTPURL(rawURL) {
+		return ExtractedContent{}, fmt.Errorf("video transcript: not an absolute http(s) URL")
+	}
 	path, err := exec.LookPath(ytDLPCommand)
 	if err != nil {
 		return ExtractedContent{}, fmt.Errorf("yt-dlp unavailable: %w", err)
@@ -61,6 +79,7 @@ func ExtractVideoTranscript(ctx context.Context, rawURL string) (ExtractedConten
 		"--convert-subs", "vtt",
 		"--print", "%(title)s",
 		"--output", filepath.Join(tempDir, "%(id)s.%(ext)s"),
+		"--",
 		rawURL,
 	)
 	var stdout bytes.Buffer
