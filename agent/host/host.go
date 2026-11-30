@@ -9,6 +9,10 @@
 // It is built on the portfolio's shared libraries: the run loop and turn reader from
 // libs/agent/core, the model contracts from libs/llm/core, and the chatstream/v1 events and
 // their hub from libs/ui/ui-go.
+//
+// Deprecated: use Nanite (github.com/hollis-labs/nanite) as the agent host. This package is
+// a second, duplicate agent loop and is no longer developed. It has not been removed yet;
+// removal is a separate decision.
 package host
 
 import (

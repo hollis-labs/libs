@@ -1,3 +1,7 @@
+> **Deprecated.** Use [Nanite](https://github.com/hollis-labs/nanite) as the agent host.
+> This module is a second, duplicate agent loop and is no longer developed. It is not
+> removed yet; removal is a separate decision.
+
 # agenthost
 
 The server's side of the agent-host wire (`WIRE.md`), for an application

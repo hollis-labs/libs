@@ -1,3 +1,4 @@
+// Deprecated: use Nanite (github.com/hollis-labs/nanite) as the agent host. Not removed yet.
 module github.com/hollis-labs/libs/agent/host
 
 go 1.26.11
