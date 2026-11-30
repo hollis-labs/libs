@@ -148,13 +148,12 @@ type launched struct {
 	client *hacp.NDJSONBridgeClient
 	tapDir string
 
-	mu       sync.Mutex
-	events   []runtimeevents.Event
-	changed  chan struct{}
-	closed   bool
-	asked    []hacp.PermissionRequest
-	pid      int
-	offsetIn int
+	mu      sync.Mutex
+	events  []runtimeevents.Event
+	changed chan struct{}
+	closed  bool
+	asked   []hacp.PermissionRequest
+	pid     int
 }
 
 func (r *run) launch(t *testing.T, preset string) *launched {
