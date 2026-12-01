@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.2] - 2026-12-01
 
 - Deprecated: use Nanite (github.com/hollis-labs/nanite) as the agent host. The module is not removed yet; removal is a separate decision. A release is needed for the go.mod deprecation to reach `go get` users.
 
