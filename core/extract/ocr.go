@@ -166,7 +166,15 @@ func (a AppleVisionOCR) Recognize(ctx context.Context, path string) (string, str
 	if err := script.Close(); err != nil {
 		return "", "", fmt.Errorf("write apple vision script: %w", err)
 	}
-	cmd := exec.CommandContext(ctx, bin, script.Name(), path)
+	// As for Tesseract: an absolute path, so a dash-leading name is never read as
+	// an option by swift.
+	arg := path
+	if abs, aerr := filepath.Abs(path); aerr == nil {
+		arg = abs
+	} else if strings.HasPrefix(path, "-") {
+		arg = "./" + path
+	}
+	cmd := exec.CommandContext(ctx, bin, script.Name(), arg)
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
 	cmd.Stdout = &stdout

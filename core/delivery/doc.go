@@ -25,5 +25,6 @@
 //
 // Each destination config may carry {"retry": {"max_attempts": n,
 // "backoff_ms": ms}}. Only errors marked with [Retryable] are retried, after a
-// fixed backoff. An executor supplies the defaults through [Executor.DefaultRetry].
+// backoff that starts at backoff_ms and doubles per attempt up to [MaxBackoff]
+// (see [Backoff]). An executor supplies the defaults through [Executor.DefaultRetry].
 package delivery

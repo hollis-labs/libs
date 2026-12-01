@@ -168,7 +168,7 @@ func (r *Registry) Deliver(ctx context.Context, destination Destination, payload
 			break
 		}
 		if retry.BackoffMS > 0 {
-			timer := time.NewTimer(time.Duration(retry.BackoffMS) * time.Millisecond)
+			timer := time.NewTimer(Backoff(retry, attempts))
 			select {
 			case <-ctx.Done():
 				timer.Stop()
@@ -178,6 +178,22 @@ func (r *Registry) Deliver(ctx context.Context, destination Destination, payload
 		}
 	}
 	return Receipt{Attempts: attempts}, &AttemptsError{Attempts: attempts, Err: lastErr}
+}
+
+// MaxBackoff caps the wait between two attempts.
+const MaxBackoff = time.Minute
+
+// Backoff is the wait after the given failed attempt (1-based): BackoffMS,
+// doubling with each further attempt, capped at MaxBackoff.
+func Backoff(p RetryPolicy, attempt int) time.Duration {
+	d := time.Duration(p.BackoffMS) * time.Millisecond
+	if d <= 0 {
+		return 0
+	}
+	for i := 1; i < attempt && d < MaxBackoff; i++ {
+		d *= 2
+	}
+	return min(d, MaxBackoff)
 }
 
 // DeliverOnce makes a single attempt, ignoring the retry policy.

@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"strings"
-	"time"
 )
 
 var lookPath = exec.LookPath
@@ -15,17 +14,24 @@ var lookPath = exec.LookPath
 // CLIConfig is the config of a "cli" destination: a command run once per
 // delivery.
 //
-// The command gets the payload body on stdin and, on top of the inherited
-// environment and Env, DELIVERY_DESTINATION, DELIVERY_SUBJECT_ID,
+// The command gets the payload body on stdin. Its environment is NOT the
+// delivering process's: only the EnvAllowlist variables are inherited, then Env
+// ("NAME=value" sets a variable, a bare "NAME" passes it through from the
+// process environment), then DELIVERY_DESTINATION, DELIVERY_SUBJECT_ID,
 // DELIVERY_SUBJECT_REVISION and DELIVERY_MEDIA_TYPE. Its trimmed stdout is the
 // delivery reference ("cli:<command>" if empty). WorkingDir expands $VAR and
 // "~", and a relative one is anchored at the executor's BaseDir.
+//
+// TimeoutSeconds bounds one run (30 when unset). A failed run's error names
+// its exit status; the command's stderr, which may echo credentials, is left
+// out unless StderrInError is set (then at most 512 bytes of its first line).
 type CLIConfig struct {
 	Command        string      `json:"command"`
 	Args           []string    `json:"args,omitempty"`
 	Env            []string    `json:"env,omitempty"`
 	WorkingDir     string      `json:"working_dir,omitempty"`
 	TimeoutSeconds int         `json:"timeout_seconds,omitempty"`
+	StderrInError  bool        `json:"stderr_in_error,omitempty"`
 	Retry          RetryPolicy `json:"retry"`
 }
 
@@ -48,15 +54,17 @@ func (e CLIExecutor) Execute(ctx context.Context, destination Destination, paylo
 	if command == "" {
 		return "", fmt.Errorf("cli destination %q missing command", destination.Name)
 	}
-	timeout := time.Duration(max(cfg.TimeoutSeconds, 30)) * time.Second
-	callCtx, cancel := context.WithTimeout(ctx, timeout)
+	env, err := childEnv(cfg.Env)
+	if err != nil {
+		return "", fmt.Errorf("cli destination %q: %w", destination.Name, err)
+	}
+	callCtx, cancel := context.WithTimeout(ctx, callTimeout(cfg.TimeoutSeconds))
 	defer cancel()
 
 	cmd := exec.CommandContext(callCtx, command, cfg.Args...)
 	if wd := strings.TrimSpace(expandConfigValue(cfg.WorkingDir)); wd != "" {
 		cmd.Dir = anchorPath(e.BaseDir, wd)
 	}
-	env := append(os.Environ(), cfg.Env...)
 	cmd.Env = append(env,
 		"DELIVERY_DESTINATION="+destination.Name,
 		"DELIVERY_SUBJECT_ID="+payload.Subject.ID,
@@ -69,9 +77,17 @@ func (e CLIExecutor) Execute(ctx context.Context, destination Destination, paylo
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		msg := strings.TrimSpace(stderr.String())
-		if msg == "" {
-			msg = strings.TrimSpace(err.Error())
+		msg := strings.TrimSpace(err.Error())
+		if callCtx.Err() == context.DeadlineExceeded {
+			msg = "timed out"
+		}
+		if cfg.StderrInError {
+			if line, _, _ := strings.Cut(strings.TrimSpace(stderr.String()), "\n"); line != "" {
+				if len(line) > 512 {
+					line = line[:512]
+				}
+				msg += ": " + line
+			}
 		}
 		return "", Retryable(fmt.Errorf("cli command failed: %s", msg))
 	}

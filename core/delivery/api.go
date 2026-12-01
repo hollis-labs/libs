@@ -24,6 +24,11 @@ import (
 //
 // HealthPath, when set, makes Probe also GET BaseURL+HealthPath and require a
 // 2xx answer; otherwise Probe only dials the host.
+//
+// Expanded values may be credentials, so the URL in the receipt reference,
+// errors and probe messages is the configured text when it names a $VAR (else
+// the URL), without user info and with every query value replaced.
+// TimeoutSeconds bounds one request (30 when unset).
 type APIConfig struct {
 	BaseURL              string            `json:"base_url"`
 	Path                 string            `json:"path,omitempty"`
@@ -69,6 +74,7 @@ func (e APIExecutor) Execute(ctx context.Context, destination Destination, paylo
 		method = http.MethodPost
 	}
 	path := expandConfigValue(cfg.Path)
+	shown := displayURL(strings.TrimRight(strings.TrimSpace(cfg.BaseURL), "/")+strings.TrimSpace(cfg.Path), baseURL+path)
 
 	body := payload.Body
 	contentType := strings.TrimSpace(payload.MediaType)
@@ -87,13 +93,12 @@ func (e APIExecutor) Execute(ctx context.Context, destination Destination, paylo
 		contentType = "application/json"
 	}
 
-	timeout := time.Duration(max(cfg.TimeoutSeconds, 30)) * time.Second
-	callCtx, cancel := context.WithTimeout(ctx, timeout)
+	callCtx, cancel := context.WithTimeout(ctx, callTimeout(cfg.TimeoutSeconds))
 	defer cancel()
 
 	req, err := http.NewRequestWithContext(callCtx, method, baseURL+path, bytes.NewReader(body))
 	if err != nil {
-		return "", fmt.Errorf("build api request: %w", err)
+		return "", fmt.Errorf("build api request for %s: invalid method or url", shown)
 	}
 	req.Header.Set("Content-Type", contentType)
 	for key, value := range cfg.Headers {
@@ -109,7 +114,7 @@ func (e APIExecutor) Execute(ctx context.Context, destination Destination, paylo
 
 	resp, err := e.client().Do(req)
 	if err != nil {
-		return "", Retryable(fmt.Errorf("api request failed: %w", err))
+		return "", Retryable(fmt.Errorf("api request failed: %w", redactTransportError(err, shown)))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
@@ -119,7 +124,7 @@ func (e APIExecutor) Execute(ctx context.Context, destination Destination, paylo
 		}
 		return "", err
 	}
-	return "api:" + method + ":" + req.URL.String(), nil
+	return "api:" + method + ":" + shown, nil
 }
 
 // Probe dials the host and, with HealthPath set, checks it answers 2xx.
@@ -134,10 +139,9 @@ func (e APIExecutor) Probe(ctx context.Context, destination Destination) (ProbeR
 	}
 	u, err := url.Parse(baseURL)
 	if err != nil {
-		return ProbeResult{}, fmt.Errorf("parse base_url: %w", err)
+		return ProbeResult{}, fmt.Errorf("parse base_url %s: invalid url", displayURL(cfg.BaseURL, baseURL))
 	}
-	timeout := time.Duration(max(cfg.TimeoutSeconds, 30)) * time.Second
-	callCtx, cancel := context.WithTimeout(ctx, min(timeout, 5*time.Second))
+	callCtx, cancel := context.WithTimeout(ctx, min(callTimeout(cfg.TimeoutSeconds), 5*time.Second))
 	defer cancel()
 
 	hostPort := u.Host
@@ -156,6 +160,7 @@ func (e APIExecutor) Probe(ctx context.Context, destination Destination) (ProbeR
 	_ = conn.Close()
 
 	healthPath := expandConfigValue(cfg.HealthPath)
+	shown := displayURL(strings.TrimRight(strings.TrimSpace(cfg.BaseURL), "/")+strings.TrimSpace(cfg.HealthPath), baseURL+healthPath)
 	if healthPath == "" {
 		return ProbeResult{Reachable: true, Message: "tcp_ready:" + hostPort}, nil
 	}
@@ -165,11 +170,11 @@ func (e APIExecutor) Probe(ctx context.Context, destination Destination) (ProbeR
 	}
 	resp, err := e.client().Do(healthReq)
 	if err != nil {
-		return ProbeResult{Reachable: false, Message: "health_check_failed:" + err.Error()}, nil
+		return ProbeResult{Reachable: false, Message: "health_check_failed:" + redactTransportError(err, shown).Error()}, nil
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return ProbeResult{Reachable: false, Message: fmt.Sprintf("health_status:%d", resp.StatusCode)}, nil
 	}
-	return ProbeResult{Reachable: true, Message: "api_ready:" + baseURL + healthPath}, nil
+	return ProbeResult{Reachable: true, Message: "api_ready:" + shown}, nil
 }

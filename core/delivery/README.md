@@ -38,8 +38,21 @@ New kinds are added by registering an `Executor`. The MCP executor lives in
 ## Retry
 
 `{"retry": {"max_attempts": 3, "backoff_ms": 500}}` in any destination config. Only errors
-marked with `delivery.Retryable` are retried. Defaults: `file` one attempt; `api`, `cli`,
-`callback` three attempts 500 ms apart.
+marked with `delivery.Retryable` are retried, after `backoff_ms` doubling per attempt up to
+one minute. Defaults: `file` one attempt; `api`, `cli`, `callback` three attempts from 500 ms.
+
+## Credentials
+
+- `cli` commands inherit only `EnvAllowlist` (PATH, HOME, USER, LOGNAME, LANG, LC_*, TZ,
+  TMPDIR). The destination adds more with `env`: `NAME=value`, or a bare `NAME` to pass one
+  variable through.
+- A failed `cli` run reports its exit status. Its stderr is left out unless
+  `stderr_in_error: true` (then at most 512 bytes of the first line).
+- `api` receipts, errors and probe messages show the configured URL text when it names a
+  `$VAR`, never the expanded value. User info is dropped and query values are `REDACTED`.
+- `file` writes never follow a symlink out of `root` and never write through an existing
+  symlink.
+- `timeout_seconds` is used as given; unset means 30 s.
 
 ## Templates
 

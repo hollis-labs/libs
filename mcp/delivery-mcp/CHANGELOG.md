@@ -4,6 +4,21 @@ This module is versioned independently with `mcp/delivery-mcp/vX.Y.Z` tags.
 
 ## Unreleased
 
+### Security
+
+- stdio servers no longer inherit the delivering process's environment. They get only
+  `EnvAllowlist`, then the destination's `env` (a bare `NAME` passes one variable through).
+- A malformed `env` entry is an error. It used to be dropped silently. The message never
+  shows a value.
+
+### Fixed
+
+- A tool result marked `isError` is a failed (retryable) delivery. It used to count as a
+  receipt.
+- `timeout_seconds` is honoured as given (it used to be raised to at least 30s).
+- Exponential backoff between attempts comes from `core/delivery`'s retry loop, once that
+  release is required.
+
 ## v0.1.0 — 2026-12-01
 
 ### Added

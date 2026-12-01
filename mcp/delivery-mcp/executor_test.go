@@ -349,10 +349,14 @@ func TestHelperProcessMCPServer(t *testing.T) {
 				Arguments map[string]any `json:"arguments"`
 			}
 			if err := json.Unmarshal(req.Params, &params); err == nil {
-				raw, _ := json.Marshal(params)
+				raw, _ := json.Marshal(map[string]any{"name": params.Name, "arguments": params.Arguments,
+					"secret": os.Getenv("DELIVERY_TEST_SECRET"), "passed": os.Getenv("DELIVERY_TEST_PASSED")})
 				_ = os.WriteFile(capturePath, raw, 0o600)
 			}
 			rsp.Result = map[string]any{"content": []map[string]any{{"type": "text", "text": "ok"}}}
+			if os.Getenv("HELPER_TOOL_ERROR") == "1" {
+				rsp.Result = map[string]any{"isError": true, "content": []map[string]any{{"type": "text", "text": "inbox is closed"}}}
+			}
 		default:
 			// Refusing unknown methods (for example server/discover) makes the
 			// client fall back to the initialize handshake.

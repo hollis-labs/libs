@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -20,11 +21,13 @@ const Kind = "mcp"
 
 // Config is the config of an "mcp" destination.
 //
-// Transport is "stdio" (the default: Command and Args are spawned, Env is
-// appended to the inherited environment as KEY=VALUE entries) or "http"
-// (streamable HTTP to BaseURL, with Headers on every request). Tool is
-// required. Arguments is rendered with delivery.RenderTemplate and must
-// render to an object.
+// Transport is "stdio" (the default: Command and Args are spawned) or "http"
+// (streamable HTTP to BaseURL, with Headers on every request). A stdio server
+// does NOT inherit the delivering process's environment: it gets the
+// EnvAllowlist variables, then Env ("NAME=value" sets a variable, a bare
+// "NAME" passes it through; a malformed entry is an error). Tool is required.
+// Arguments is rendered with delivery.RenderTemplate and must render to an
+// object. TimeoutSeconds bounds one call (30 when unset).
 type Config struct {
 	Transport      string               `json:"transport,omitempty"`
 	Command        string               `json:"command,omitempty"`
@@ -53,6 +56,37 @@ func (Executor) DefaultRetry() delivery.RetryPolicy {
 	return delivery.RetryPolicy{MaxAttempts: 3, BackoffMS: 500}
 }
 
+// EnvAllowlist are the variables a stdio server inherits from the process
+// environment (as core/delivery's cli destinations).
+var EnvAllowlist = []string{"PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "TMPDIR"}
+
+// commandEnv is the stdio server's environment: the allowlisted variables
+// that are set, then the destination's Env (which wins), sorted.
+func commandEnv(sc mcpclient.ServerConfig) ([]string, error) {
+	vals := map[string]string{}
+	for _, k := range EnvAllowlist {
+		if v, ok := os.LookupEnv(k); ok {
+			vals[k] = v
+		}
+	}
+	for k, v := range sc.Env {
+		vals[k] = v
+	}
+	out := make([]string, 0, len(vals))
+	for k, v := range vals {
+		out = append(out, k+"="+v)
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+func timeoutFor(seconds int) time.Duration {
+	if seconds <= 0 {
+		return 30 * time.Second
+	}
+	return time.Duration(seconds) * time.Second
+}
+
 func (e Executor) pool() *mcpclient.Pool {
 	name, version := e.ClientName, e.ClientVersion
 	if name == "" {
@@ -62,7 +96,7 @@ func (e Executor) pool() *mcpclient.Pool {
 		version = "0"
 	}
 	// core/delivery owns retrying; the client must not retry on its own.
-	return mcpclient.NewPool(mcpclient.WithIdentity(name, version), mcpclient.WithRetries(0))
+	return mcpclient.NewPool(mcpclient.WithIdentity(name, version), mcpclient.WithRetries(0), mcpclient.WithCommandEnv(commandEnv))
 }
 
 // serverConfig maps cfg onto the client's server config. The error text is
@@ -74,11 +108,15 @@ func serverConfig(cfg Config) (mcpclient.ServerConfig, string, error) {
 		if command == "" {
 			return mcpclient.ServerConfig{}, "", errors.New("missing command")
 		}
+		env, err := envMap(cfg.Env)
+		if err != nil {
+			return mcpclient.ServerConfig{}, "", err
+		}
 		return mcpclient.ServerConfig{
 			Transport: "stdio",
 			Command:   command,
 			Args:      cfg.Args,
-			Env:       envMap(cfg.Env),
+			Env:       env,
 		}, command, nil
 	case "http":
 		baseURL := strings.TrimSpace(cfg.BaseURL)
@@ -95,26 +133,37 @@ func serverConfig(cfg Config) (mcpclient.ServerConfig, string, error) {
 	}
 }
 
-func envMap(entries []string) map[string]string {
+// envMap reads Env entries: "NAME=value" sets NAME, a bare "NAME" passes it
+// through from the process environment when set. An entry without a name is an
+// error (it used to be dropped silently); the message never shows a value.
+func envMap(entries []string) (map[string]string, error) {
 	if len(entries) == 0 {
-		return nil
+		return nil, nil
 	}
 	out := make(map[string]string, len(entries))
 	for _, kv := range entries {
-		k, v, ok := strings.Cut(kv, "=")
-		if !ok || k == "" {
+		k, v, hasValue := strings.Cut(kv, "=")
+		if k == "" || strings.ContainsAny(k, " \t\n") {
+			return nil, fmt.Errorf("env entry %d: want NAME=value or NAME", len(out)+1)
+		}
+		if !hasValue {
+			if pv, ok := os.LookupEnv(k); ok {
+				out[k] = pv
+			}
 			continue
 		}
 		out[k] = v
 	}
-	return out
+	return out, nil
 }
 
 const serverName = "destination"
 
 // Execute calls the configured tool once. Connection and call failures are
-// retryable. The reference is "mcp:<tool>:<first text content>" ("ok" when
-// the result has no text).
+// retryable, and so is a result the tool marks isError (the tool did not
+// accept the delivery; its first text, at most 200 bytes, is in the error).
+// The reference is "mcp:<tool>:<first text content>" ("ok" when the result has
+// no text).
 func (e Executor) Execute(ctx context.Context, destination delivery.Destination, payload delivery.Payload) (string, error) {
 	cfg, err := delivery.DecodeConfig[Config](destination)
 	if err != nil {
@@ -141,8 +190,7 @@ func (e Executor) Execute(ctx context.Context, destination delivery.Destination,
 		args = m
 	}
 
-	timeout := time.Duration(max(cfg.TimeoutSeconds, 30)) * time.Second
-	callCtx, cancel := context.WithTimeout(ctx, timeout)
+	callCtx, cancel := context.WithTimeout(ctx, timeoutFor(cfg.TimeoutSeconds))
 	defer cancel()
 
 	pool := e.pool()
@@ -153,6 +201,13 @@ func (e Executor) Execute(ctx context.Context, destination delivery.Destination,
 	result, _, err := pool.CallTool(callCtx, serverName, toolName, args)
 	if err != nil {
 		return "", delivery.Retryable(fmt.Errorf("call mcp tool %q: %w", toolName, err))
+	}
+	if result != nil && result.IsError {
+		msg := firstToolResultText(result)
+		if len(msg) > 200 {
+			msg = msg[:200]
+		}
+		return "", delivery.Retryable(fmt.Errorf("mcp tool %q returned an error: %s", toolName, msg))
 	}
 	return "mcp:" + toolName + ":" + firstToolResultText(result), nil
 }
@@ -181,8 +236,7 @@ func (e Executor) Probe(ctx context.Context, destination delivery.Destination) (
 			sc.Command, target = path, path
 		}
 	}
-	timeout := time.Duration(max(cfg.TimeoutSeconds, 30)) * time.Second
-	callCtx, cancel := context.WithTimeout(ctx, min(timeout, 5*time.Second))
+	callCtx, cancel := context.WithTimeout(ctx, min(timeoutFor(cfg.TimeoutSeconds), 5*time.Second))
 	defer cancel()
 
 	pool := e.pool()

@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"testing"
+	"time"
 )
 
 func testPayload() Payload {
@@ -65,10 +66,15 @@ func TestHelperProcessCLIDestination(t *testing.T) {
 		"subject_id":  os.Getenv("DELIVERY_SUBJECT_ID"),
 		"revision":    os.Getenv("DELIVERY_SUBJECT_REVISION"),
 		"media_type":  os.Getenv("DELIVERY_MEDIA_TYPE"),
+		"secret":      os.Getenv("DELIVERY_TEST_SECRET"),
+		"passed":      os.Getenv("DELIVERY_TEST_PASSED"),
 	})
 	if err := os.WriteFile(capturePath, out, 0o600); err != nil {
 		fmt.Fprintln(os.Stderr, err.Error())
 		os.Exit(1)
+	}
+	if d, err := time.ParseDuration(os.Getenv("HELPER_SLEEP")); err == nil {
+		time.Sleep(d)
 	}
 	if os.Getenv("HELPER_FAIL") == "1" {
 		fmt.Fprintln(os.Stderr, "helper asked to fail")
