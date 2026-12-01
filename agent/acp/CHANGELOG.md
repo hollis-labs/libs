@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## v0.1.0
 
 - First version: ACP in both roles over one set of wire types.
   - Wire types for v1 (initialize, authenticate, session
