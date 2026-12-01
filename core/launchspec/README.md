@@ -10,11 +10,12 @@ in `core` so all consumer groups can use it without an LLM module dependency.
 
 ## Status and use
 
-The destination is staged and has not been released. Existing consumers still
-use `llm/core/contracts`; that implementation remains temporarily until the
-consumer dependency closures can migrate. This is not a permanent second
-implementation. See [MIGRATION.md](MIGRATION.md) for the release and removal
-sequence. Do not pin a destination version until its tag has been published.
+The first independently versioned release is `v0.1.0` (Git tag
+`core/launchspec/v0.1.0`). Use a published tag when updating consumers. Existing
+consumers still use `llm/core/contracts`; that implementation remains temporarily
+until the consumer dependency closures can migrate. This is not a permanent
+second implementation. See [MIGRATION.md](MIGRATION.md) for the release and removal
+sequence.
 
 ```go
 import "github.com/hollis-labs/libs/core/launchspec"

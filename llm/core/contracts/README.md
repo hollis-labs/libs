@@ -8,7 +8,8 @@ These packages are part of the released `llm/core` module and have consumers:
 `agent/core/toolselect/launch`, `mesh/core/agentdefv1/cmd/agentdef`, and runtime
 users throughout `harness/core`, as well as external callers.
 
-The independent destination is staged at [`core/launchspec`](../../../core/launchspec).
+The independent destination is [`core/launchspec`](../../../core/launchspec),
+with its own first release `core/launchspec/v0.1.0`.
 This implementation remains temporarily so existing consumers stay buildable
 until the destination is published and their import/dependency closures migrate.
 It is not a permanent duplicate. Follow the destination's
