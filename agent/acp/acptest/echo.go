@@ -78,6 +78,15 @@ func NewEchoServer(dir string) *acp.Server {
 	})
 }
 
+// NewEchoServerV1 is NewEchoServer without ResumeReplay: a strict v1 agent,
+// whose session/resume never replays.
+func NewEchoServerV1(dir string) *acp.Server {
+	return acp.NewServer(&EchoAgent{Dir: dir}, acp.ServerOptions{
+		Info:           &acp.Implementation{Name: "acptest-echo-v1", Version: "0"},
+		CapabilityMeta: acp.Meta{EchoExtension: json.RawMessage(`{"ping":true}`)},
+	})
+}
+
 func (a *EchoAgent) path(id string) string { return filepath.Join(a.Dir, id+".json") }
 
 func (a *EchoAgent) load(id string) (record, error) {
