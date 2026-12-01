@@ -1,0 +1,29 @@
+# Changelog
+
+## [Unreleased]
+
+- First version: ACP in both roles over one set of wire types.
+  - Wire types for v1 (initialize, authenticate, session
+    new/load/resume/list/close, prompt, cancel, set_mode,
+    set_config_option, session/update, request_permission) with `_meta` as
+    raw JSON. Unknown fields and update kinds round-trip unchanged.
+  - v2-ready resume: `ResumeSessionRequest.ReplayFrom`, the `replay_complete`
+    update, and refusal of unserved cursor types with `-32602`.
+  - `Transport` with `NewStdioTransport` (newline-delimited, bounded by
+    `MaxFrameBytes`) and `StartProcess`. A frame-level seam for WebSocket.
+  - `Conn`: symmetric JSON-RPC 2.0 with ordered notifications, concurrent
+    requests, `Send`/`Wait`, and a wire-order frame `Observe` hook.
+  - `Server` and `Session`: the agent side, with capabilities derived from
+    optional interfaces, one turn per session, cancel to `cancelled`,
+    permission requests, update emitters and the extension hook.
+  - `ClientConn`: the client side.
+  - `acptest`: `EchoAgent`, a fake agent with sessions on disk, and `Main`.
+  - Fuzz targets `FuzzDecodeFrame` and `FuzzServeFrame` for inbound frames.
+  - Review fixes (#190): `title` on `tool_call`/`tool_call_update` decodes into
+    `ToolCall.Title` and is always written on `tool_call`; MCP servers with
+    `"type":"stdio"` are accepted and keep their type; replay on resume is
+    gated on v2 or `MetaResumeReplay` (`ServerOptions.ResumeReplay`,
+    `AgentCapabilities.ReplayOnResume`, `ErrReplayUnsupported`); a prompt
+    during a turn is held and run in wire order instead of refused with
+    `-32600`; `ErrUnknownSession` carries `data.sessionId`;
+    `Implementation.version` is always written.
