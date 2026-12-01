@@ -4,6 +4,8 @@ This module is versioned independently with `core/extract/vX.Y.Z` tags.
 
 ## Unreleased
 
+## v0.1.1 — 2026-12-01
+
 ### Security
 
 - `AppleVisionOCR` passes an absolute image path, as `TesseractOCR` does, so a leading `-` is

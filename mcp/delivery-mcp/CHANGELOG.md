@@ -4,6 +4,8 @@ This module is versioned independently with `mcp/delivery-mcp/vX.Y.Z` tags.
 
 ## Unreleased
 
+## v0.2.0 — 2026-12-01
+
 ### Security
 
 - stdio servers no longer inherit the delivering process's environment. They get only
@@ -16,8 +18,8 @@ This module is versioned independently with `mcp/delivery-mcp/vX.Y.Z` tags.
 - A tool result marked `isError` is a failed (retryable) delivery. It used to count as a
   receipt.
 - `timeout_seconds` is honoured as given (it used to be raised to at least 30s).
-- Exponential backoff between attempts comes from `core/delivery`'s retry loop, once that
-  release is required.
+- Exponential backoff between attempts comes from `core/delivery`'s retry loop: an app that
+  requires `core/delivery` v0.2.0 or later gets it (this module still requires v0.1.0).
 
 ## v0.1.0 — 2026-12-01
 
