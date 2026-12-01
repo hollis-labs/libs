@@ -41,10 +41,9 @@ no forwarding packages, aliases, deprecated stubs or automatic conversions.
 
 ## Publication and cutover
 
-1. Review and publish `core/launchspec` independently. Recommend `v0.1.0` as its
-   first version; it is not published by this candidate. Finalize the changelog
-   before tagging. Leave existing consumers and their pins unchanged until
-   that version is available to consumers.
+1. Publish `core/launchspec/v0.1.0` independently after the release checks.
+   Leave existing consumers and their pins unchanged until that tag is
+   available to consumers.
 2. Migrate and release `mesh/core`: change the capability import in
    `agentdefv1/cmd/agentdef/main.go` and add the actual published launchspec
    version to `go.mod`. Preserve its definition validation and digest fixtures.

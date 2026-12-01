@@ -6,6 +6,8 @@ represent releases of this module.
 
 ## Unreleased
 
+## [0.1.0] - 2026-12-01
+
 - Extract the launch contracts from `llm/core/contracts` at libs commit
   `ace7c37586dcc1b57506f9e53f20c6fd8342e4a5`, preserving history and tests.
 - Name the root package `launchspec`; retain `capabilities` and `runtimes` as
