@@ -3,7 +3,7 @@ package runtimes_test
 import (
 	"fmt"
 
-	"github.com/hollis-labs/libs/llm/core/contracts/runtimes"
+	"github.com/hollis-labs/libs/core/launchspec/contracts/runtimes"
 )
 
 func ExampleMode_Valid() {

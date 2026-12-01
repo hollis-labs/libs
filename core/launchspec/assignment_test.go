@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hollis-labs/libs/llm/core/contracts/capabilities"
+	"github.com/hollis-labs/libs/core/launchspec/contracts/capabilities"
 )
 
 func validAssignment() Assignment {
