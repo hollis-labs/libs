@@ -4,6 +4,8 @@ This module is versioned independently with `core/delivery/vX.Y.Z` tags.
 
 ## Unreleased
 
+## v0.2.0 — 2026-12-01
+
 ### Security
 
 - `cli` destinations no longer inherit the delivering process's environment. The command gets
