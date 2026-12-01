@@ -4,6 +4,8 @@ This module is versioned independently with `core/content/vX.Y.Z` tags.
 
 ## Unreleased
 
+## v0.1.0 — 2026-12-01
+
 ### Added
 
 - `Item`, `Source`, `Provenance`, `Facet`, `Revision`, `AttachmentRef`,

@@ -4,6 +4,8 @@ This module is versioned independently with `core/delivery/vX.Y.Z` tags.
 
 ## Unreleased
 
+## v0.1.0 — 2026-12-01
+
 ### Added
 
 - `Destination` (kind + JSON config), `Payload` (bytes, media type, metadata and a `Subject`
