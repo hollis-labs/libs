@@ -1,4 +1,4 @@
-package contracts
+package launchspec
 
 import (
 	"time"
@@ -37,7 +37,7 @@ type EffectiveGrants struct {
 
 // LaunchRecord is the recorded materialization of a launch: the one noun for
 // "what was actually launched". A host assembling a full persisted record
-// attaches its own sub-records (such as a go-materialize manifest) around this
+// attaches its own sub-records (such as a workspace manifest) around this
 // one; they are never imported here.
 type LaunchRecord struct {
 	Digests         Digests         `json:"digests" yaml:"digests"`

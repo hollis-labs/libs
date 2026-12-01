@@ -1,4 +1,4 @@
-package contracts
+package launchspec
 
 import (
 	"errors"
@@ -7,9 +7,9 @@ import (
 	"strings"
 )
 
-// LaunchProfileSchema is the wire schema name. Catalogs that store launch
-// profiles (as a JSON Schema named launch_profile/2) mirror this type, so hosts
-// can read, layer and resolve profiles without importing a catalog.
+// LaunchProfileSchema is the wire schema name. Hosts can read, layer and
+// resolve profiles without importing a catalog. A matching catalog schema name
+// alone does not establish wire compatibility; see MIGRATION.md.
 const LaunchProfileSchema = "launch_profile/2"
 
 // Permission modes, the common vocabulary across harnesses. It is
@@ -35,7 +35,7 @@ const (
 // LaunchProfile is the common launch profile: the runtime choices made when an
 // agent is launched, never part of the agent's definition. App- and
 // harness-specific settings go in Extensions, keyed by owner (for example
-// "nanite", "exo", "seat", "claude"). A profile grants nothing and launches
+// "app", "harness", "claude"). A profile grants nothing and launches
 // nothing; hosts resolve it and enforce what they can.
 type LaunchProfile struct {
 	Schema     string                       `json:"schema" yaml:"schema"`
@@ -57,7 +57,7 @@ type LaunchProfile struct {
 }
 
 // LaunchHarness is the agent runtime that runs the agent: a CLI or host such as
-// claude, codex, agy, nanite or opencode, with its adapter and transport.
+// claude, codex or opencode, with its adapter and transport.
 type LaunchHarness struct {
 	Name      string `json:"name,omitempty" yaml:"name,omitempty"`
 	Adapter   string `json:"adapter,omitempty" yaml:"adapter,omitempty"`
@@ -78,8 +78,7 @@ type LaunchPermission struct {
 	Mode string `json:"mode" yaml:"mode"`
 }
 
-// SecretRef names a secret without holding it (the Registry's secret reference
-// shape: kind is always "secret").
+// SecretRef names a secret without holding its value; kind is always "secret".
 type SecretRef struct {
 	Authority string `json:"authority" yaml:"authority"`
 	Kind      string `json:"kind" yaml:"kind"`

@@ -32,9 +32,9 @@ func TestListsAreValidAndDistinct(t *testing.T) {
 	}
 }
 
-// The other enumerations this one replaced (D-73) have no spelling here: no
-// alias, no legacy constant (D-22). Runtime aliases such as claude-code belong
-// to the go-providers registry, not to ID.
+// The other enumerations this one replaced have no spelling here: no
+// alias, no legacy constant. Runtime aliases such as claude-code belong
+// to the harness/core/adapters/registry, not to ID.
 func TestEnumsRejectOutsiders(t *testing.T) {
 	for _, s := range []string{"", "Claude", "claude-code", "gemini", "agy", "pi-acp"} {
 		if ID(s).Valid() {

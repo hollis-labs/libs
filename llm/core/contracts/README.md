@@ -1,10 +1,19 @@
-# agent-contracts-leaf
+# Launch contracts in llm/core
 
 Zero-dependency agent contracts: Assignment, RunPolicy, LaunchRecord, and the capabilities and runtime vocabularies.
 
 ## Status
 
-**Pre-release.** This project is unreleased, not deployed, and has no outside consumers. It's being built in the open: the code, the docs, and this README describe what exists today, not a pitch for what's planned. Interfaces and behavior change without notice, and there are no compatibility guarantees yet.
+These packages are part of the released `llm/core` module and have consumers:
+`agent/core/toolselect/launch`, `mesh/core/agentdefv1/cmd/agentdef`, and runtime
+users throughout `harness/core`, as well as external callers.
+
+The independent destination is staged at [`core/launchspec`](../../../core/launchspec).
+This implementation remains temporarily so existing consumers stay buildable
+until the destination is published and their import/dependency closures migrate.
+It is not a permanent duplicate. Follow the destination's
+[migration guide](../../../core/launchspec/MIGRATION.md) for publication and
+clean-break removal; this stage changes no consumer pins.
 
 ## Install
 
@@ -47,17 +56,24 @@ The same program lives in [`examples/hello`](./examples/hello/main.go).
 
 ## Compatibility
 
-This module is pre-1.0 and makes no compatibility promise before its first tag:
-a minor release may break the exported API, and while it has no external
-consumers the rule is a clean break — no aliases, no deprecated shims. Pin an
-exact version and read [CHANGELOG.md](./CHANGELOG.md) before upgrading.
+These packages are versioned with `llm/core`, not as a separate contracts
+module. Pin an actual published `llm/core` version and consult its
+[CHANGELOG.md](../CHANGELOG.md). Migration changes Go type identity and requires
+callers and their affected dependencies to move together, without shims.
+
+`LaunchProfile` includes the `launch_profile/2` payload, selected shape/enum
+validation, overlay/resolution and model selection. It supplies no JSON Schema
+artifact. Matching catalog schema names do not establish compatibility;
+profile alignment is separate from this extraction.
 
 ## Out of scope
 
-- The launch-profile schema and provider/runtime configuration — those stay host-side. Package `runtimes` names the runtimes, modes and runtime capabilities; which runtime supports what is the go-providers descriptor registry's.
-- Permission decisions: `Grants.Permissions` is an opaque list of rule tokens that go-permission interprets.
-- The go-materialize manifest: a host assembling a full persisted launch record attaches it around `LaunchRecord`.
-- The agent definition file format, its parser and digest (go-agentdef).
+- Provider descriptors and execution stay in `harness/core/adapters`. Package
+  `runtimes` names the runtimes, modes and runtime capabilities; provider support
+  facts belong to `harness/core/adapters/registry`.
+- Permission decisions: `Grants.Permissions` is an opaque list of rule tokens that `security/policy/permission` interprets.
+- The `harness/core/workspace` materialization manifest: a host assembling a full persisted launch record attaches it around `LaunchRecord`.
+- The agent definition file format, its parser and digest (`mesh/core/agentdefv1`).
 - Hooks and tool selection.
 - Anything that launches, enforces or persists: this module is pure data.
 
@@ -69,8 +85,8 @@ go vet ./...
 go test -race -count=1 ./...
 ```
 
-CI (`.github/workflows/check.yml`) is the full gate.
+From the repository root, `scripts/check llm/core` runs the module checks.
 
 ## License
 
-MIT — see [LICENSE](./LICENSE).
+MIT — see [LICENSE](../../../LICENSE).

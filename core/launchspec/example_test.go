@@ -1,19 +1,19 @@
-package contracts_test
+package launchspec_test
 
 import (
 	"fmt"
 
-	agentcontracts "github.com/hollis-labs/libs/core/launchspec"
+	"github.com/hollis-labs/libs/core/launchspec"
 )
 
 func ExampleAssignment_Validate() {
-	a := agentcontracts.Assignment{
-		Agent: agentcontracts.AgentRef{Name: "incident-triage"},
-		Run: agentcontracts.RunPolicy{
-			Lifetime: agentcontracts.LifetimeOneShot,
-			Resume:   agentcontracts.ResumeNever,
+	a := launchspec.Assignment{
+		Agent: launchspec.AgentRef{Name: "incident-triage"},
+		Run: launchspec.RunPolicy{
+			Lifetime: launchspec.LifetimeOneShot,
+			Resume:   launchspec.ResumeNever,
 		},
-		Task: agentcontracts.Task{Input: "triage alert 4412"},
+		Task: launchspec.Task{Input: "triage alert 4412"},
 	}
 	fmt.Println(a.Validate())
 
@@ -25,6 +25,6 @@ func ExampleAssignment_Validate() {
 }
 
 func ExampleEffectiveTrust() {
-	fmt.Println(agentcontracts.EffectiveTrust(agentcontracts.TrustTrusted, agentcontracts.TrustNormal))
+	fmt.Println(launchspec.EffectiveTrust(launchspec.TrustTrusted, launchspec.TrustNormal))
 	// Output: normal
 }

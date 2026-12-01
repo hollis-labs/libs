@@ -1,76 +1,73 @@
-# agent-contracts-leaf
+# launchspec
 
-Zero-dependency agent contracts: Assignment, RunPolicy, LaunchRecord, and the capabilities and runtime vocabularies.
+Standard-library-only launch contracts: `Assignment`, `RunPolicy`,
+`LaunchRecord`, `LaunchProfile`, and the `capabilities` and `runtimes`
+vocabularies. The root package is `launchspec`.
 
-## Status
+This independent module extracts `llm/core/contracts` without changing its
+wire tags, validation, profile overlay/resolution or enum behavior. It belongs
+in `core` so all consumer groups can use it without an LLM module dependency.
 
-**Pre-release.** This project is unreleased, not deployed, and has no outside consumers. It's being built in the open: the code, the docs, and this README describe what exists today, not a pitch for what's planned. Interfaces and behavior change without notice, and there are no compatibility guarantees yet.
+## Status and use
 
-## Install
-
-```sh
-go get github.com/hollis-labs/libs/core/launchspec/contracts
-```
-
-## Usage
+The destination is staged and has not been released. Existing consumers still
+use `llm/core/contracts`; that implementation remains temporarily until the
+consumer dependency closures can migrate. This is not a permanent second
+implementation. See [MIGRATION.md](MIGRATION.md) for the release and removal
+sequence. Do not pin a destination version until its tag has been published.
 
 ```go
-package main
+import "github.com/hollis-labs/libs/core/launchspec"
 
-import (
-	"fmt"
-
-	agentcontracts "github.com/hollis-labs/libs/core/launchspec/contracts"
-)
-
-func main() {
-	a := agentcontracts.Assignment{
-		Agent: agentcontracts.AgentRef{Name: "incident-triage"},
-		Run:   agentcontracts.RunPolicy{Lifetime: agentcontracts.LifetimeOneShot, Resume: agentcontracts.ResumeNever},
-		Task:  agentcontracts.Task{Input: "triage alert 4412"},
-	}
-	if err := a.Validate(); err != nil {
-		fmt.Println("invalid:", err)
-		return
-	}
-
-	// The host that launches it records what it actually granted.
-	rec := agentcontracts.LaunchRecord{
-		Digests:        agentcontracts.Digests{Assignment: "sha256:..."},
-		EffectiveTrust: agentcontracts.EffectiveTrust(agentcontracts.TrustTrusted, agentcontracts.TrustNormal),
-	}
-	fmt.Println(rec.Digests.Assignment, rec.EffectiveTrust)
+a := launchspec.Assignment{
+    Agent: launchspec.AgentRef{Name: "incident-triage"},
+    Run: launchspec.RunPolicy{
+        Lifetime: launchspec.LifetimeOneShot,
+        Resume: launchspec.ResumeNever,
+    },
+    Task: launchspec.Task{Input: "triage alert 4412"},
 }
+err := a.Validate()
 ```
 
-The same program lives in [`examples/hello`](./examples/hello/main.go).
+A runnable example lives in [examples/hello](examples/hello/main.go).
+The module uses Go 1.26.9, matching its source module, and has no external
+requirements. Releases use independent `core/launchspec/vX.Y.Z` tags.
 
-## Compatibility
+## Contract boundaries
 
-This module is pre-1.0 and makes no compatibility promise before its first tag:
-a minor release may break the exported API, and while it has no external
-consumers the rule is a clean break — no aliases, no deprecated shims. Pin an
-exact version and read [CHANGELOG.md](./CHANGELOG.md) before upgrading.
-
-## Out of scope
-
-- The launch-profile schema and provider/runtime configuration — those stay host-side. Package `runtimes` names the runtimes, modes and runtime capabilities; which runtime supports what is the go-providers descriptor registry's.
-- Permission decisions: `Grants.Permissions` is an opaque list of rule tokens that go-permission interprets.
-- The go-materialize manifest: a host assembling a full persisted launch record attaches it around `LaunchRecord`.
-- The agent definition file format, its parser and digest (go-agentdef).
-- Hooks and tool selection.
-- Anything that launches, enforces or persists: this module is pure data.
+- Grants are ceilings. Hosts enforce them and record unenforced grants in
+  `GrantDiagnostic`; this package never launches, authorizes or persists.
+- `EffectiveTrust` can only lower trust. Requester and correlation fields are
+  opaque couriers, not authorization inputs.
+- `LaunchProfile` owns the existing `launch_profile/2` Go payload, selected
+  shape/enum validation, `Overlay`, `Resolve` and `ResolvedModel`. It supplies
+  no JSON Schema document or universal schema validator. Catalog compatibility
+  requires separate verification; a matching schema name is insufficient.
+- Assignment `Limits` uses pointers, preserving explicit zero. Profile
+  `LaunchLimits` uses scalars, where zero means unset. Overlay map keys merge;
+  MCP server lists replace, with nil preserving and an empty list clearing.
+  These semantics are preserved, not reconciled with another schema here.
+- `Digests` carries four opaque strings. Hash algorithms, canonicalization and
+  definition digests remain with their existing owners.
+- `capabilities` names assignment requirements; `runtimes` names runtime IDs,
+  modes and capabilities. They are distinct vocabularies. Provider support
+  facts live in `harness/core/adapters/registry`, permission decisions in
+  `security/policy/permission`, definition parsing in `mesh/core/agentdefv1`,
+  and materialization in `harness/core/workspace`.
 
 ## Development
 
+From the repository root:
+
 ```sh
-gofmt -l .
-go vet ./...
-go test -race -count=1 ./...
+scripts/check -race core/launchspec
+scripts/check-layout
+scripts/check-one-way
 ```
 
-CI (`.github/workflows/check.yml`) is the full gate.
+The imported tests retain the original wire goldens and enum/validation tests.
+Extraction regression tests cover overlay edge cases and opaque digest bytes.
+JSON tags are tested; YAML tags are preserved without adding a YAML dependency.
 
-## License
-
-MIT — see [LICENSE](./LICENSE).
+MIT; see the repository [LICENSE](../../LICENSE).

@@ -1,4 +1,4 @@
-package contracts
+package launchspec
 
 import (
 	"encoding/json"
@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// ToolOutputBytes is Nanite's cumulative tool-output-per-turn ceiling: nil must
+// ToolOutputBytes is The host's cumulative tool-output-per-turn ceiling: nil must
 // round-trip to nil (the host's own default), and a set value must survive
 // marshal/unmarshal unchanged, matching the convention every other Limits
 // pointer field already follows.

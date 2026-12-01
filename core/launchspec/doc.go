@@ -1,4 +1,4 @@
-// Package contracts holds the shared contract types for launching an
+// Package launchspec holds the shared contract types for launching an
 // agent: what to launch and under what limits ([Assignment]), how it runs
 // ([RunPolicy]), and the auditable record of what was actually granted
 // ([LaunchRecord]).
@@ -24,8 +24,13 @@
 //     mode, and workspace retention is a separate policy that does not belong
 //     here.
 //
-// What lives elsewhere: the launch-profile schema and provider/runtime
-// configuration (host-side), permission decisions (go-permission), the
-// definition file format (go-agentdef), and the go-materialize manifest that a
-// full persisted launch record embeds (assembled by a higher layer).
-package contracts
+// [LaunchProfile] carries the launch_profile/2 payload and its validation,
+// layering and model selection. This package does not supply a JSON Schema
+// document or a generic schema validator. Catalog compatibility must be checked
+// separately; the extraction preserves the existing payload semantics.
+//
+// Provider descriptors and execution live in harness/core/adapters; permission
+// decisions in security/policy/permission; definition parsing and hashing in
+// mesh/core/agentdefv1; workspace materialization in harness/core/workspace.
+// [Digests] carries opaque strings and does not compute or normalize hashes.
+package launchspec
