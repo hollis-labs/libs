@@ -3,7 +3,7 @@ package contracts_test
 import (
 	"fmt"
 
-	agentcontracts "github.com/hollis-labs/libs/core/launchspec/contracts"
+	agentcontracts "github.com/hollis-labs/libs/core/launchspec"
 )
 
 func ExampleAssignment_Validate() {

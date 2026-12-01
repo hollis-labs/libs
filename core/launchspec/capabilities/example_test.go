@@ -3,7 +3,7 @@ package capabilities_test
 import (
 	"fmt"
 
-	"github.com/hollis-labs/libs/core/launchspec/contracts/capabilities"
+	"github.com/hollis-labs/libs/core/launchspec/capabilities"
 )
 
 func ExampleCheck() {
