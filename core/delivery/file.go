@@ -81,14 +81,59 @@ func (e FileExecutor) Execute(_ context.Context, destination Destination, payloa
 	if name != filepath.Base(name) || name == "." || name == ".." {
 		return "", fmt.Errorf("file destination %q: file_name must be a single path segment", destination.Name)
 	}
+	// The lexical check above does not see symlinks: a symlinked directory under
+	// the root could lead outside it. Resolve the deepest existing part of the
+	// target before creating anything, and the whole target after.
+	if err := os.MkdirAll(rootAbs, 0o750); err != nil {
+		return "", fmt.Errorf("mkdir destination root: %w", err)
+	}
+	realRoot, err := filepath.EvalSymlinks(rootAbs)
+	if err != nil {
+		return "", fmt.Errorf("resolve destination root: %w", err)
+	}
+	if err := withinRoot(realRoot, existingPrefix(targetAbs)); err != nil {
+		return "", err
+	}
 	if err := os.MkdirAll(targetAbs, 0o750); err != nil {
 		return "", fmt.Errorf("mkdir destination dir: %w", err)
 	}
+	if err := withinRoot(realRoot, targetAbs); err != nil {
+		return "", err
+	}
 	path := filepath.Join(targetAbs, name)
+	if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		return "", fmt.Errorf("file destination %q: target file is a symlink", destination.Name)
+	}
 	if err := os.WriteFile(path, payload.Body, 0o600); err != nil {
 		return "", fmt.Errorf("write destination file: %w", err)
 	}
 	return path, nil
+}
+
+// existingPrefix is the longest leading part of p that exists.
+func existingPrefix(p string) string {
+	for {
+		if _, err := os.Lstat(p); err == nil {
+			return p
+		}
+		parent := filepath.Dir(p)
+		if parent == p {
+			return p
+		}
+		p = parent
+	}
+}
+
+// withinRoot checks that p, with its symlinks resolved, is realRoot or under it.
+func withinRoot(realRoot, p string) error {
+	real, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		return fmt.Errorf("resolve target path: %w", err)
+	}
+	if real != realRoot && !strings.HasPrefix(real, realRoot+string(filepath.Separator)) {
+		return fmt.Errorf("destination path escapes root")
+	}
+	return nil
 }
 
 // Probe reports whether the root's parent directory exists.

@@ -289,8 +289,17 @@ func TestCLIExecutor_FailureIsRetryable(t *testing.T) {
 		"env": ["GO_WANT_HELPER_PROCESS=1", "HELPER_FAIL=1"]
 	}`, os.Args[0], capturePath))
 	_, err := CLIExecutor{}.Execute(context.Background(), destination, testPayload())
-	if err == nil || !IsRetryable(err) || !strings.Contains(err.Error(), "helper asked to fail") {
-		t.Fatalf("expected retryable failure carrying stderr, got %v", err)
+	if err == nil || !IsRetryable(err) || strings.Contains(err.Error(), "helper asked to fail") || !strings.Contains(err.Error(), "exit status 3") {
+		t.Fatalf("expected retryable failure with the exit status and without stderr, got %v", err)
+	}
+	// stderr_in_error opts in to the first line of stderr.
+	var cfg map[string]any
+	_ = json.Unmarshal(destination.Config, &cfg)
+	cfg["stderr_in_error"] = true
+	destination.Config, _ = json.Marshal(cfg)
+	_, err = CLIExecutor{}.Execute(context.Background(), destination, testPayload())
+	if err == nil || !strings.Contains(err.Error(), "helper asked to fail") {
+		t.Fatalf("expected stderr with stderr_in_error, got %v", err)
 	}
 }
 

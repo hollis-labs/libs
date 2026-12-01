@@ -25,7 +25,7 @@ Destination config:
 }
 ```
 
-`transport` is `stdio` (default; `command`, `args`, `env` as `KEY=VALUE`) or `http`
+`transport` is `stdio` (default; `command`, `args`, `env` as `KEY=VALUE` or a bare `KEY` to pass one variable through; the server inherits only `EnvAllowlist` from the process, never its credentials) or `http`
 (`base_url`, `headers`). `tool` is required. Each delivery opens and closes its own
 connection; retries are left to `core/delivery`. The receipt reference is
 `mcp:<tool>:<first text content of the result>`.
