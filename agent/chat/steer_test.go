@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"sync"
 	"testing"
+	"time"
 
 	chat "github.com/hollis-labs/libs/agent/chat"
 	"github.com/hollis-labs/libs/agent/chat/chattest"
@@ -17,6 +18,7 @@ type steerRunner struct {
 	mu      sync.Mutex
 	steered []string
 	refuse  bool // Steer answers false: the runner's turn has just ended
+	finish  bool // Steer lets the turn end before it returns: an agent that answers at once
 }
 
 type steerRun struct {
@@ -45,6 +47,10 @@ func (r steerRun) Steer(_ context.Context, text string) (bool, error) {
 		return false, nil
 	}
 	r.r.steered = append(r.r.steered, text)
+	if r.r.finish {
+		r.r.Release("hold")
+		time.Sleep(50 * time.Millisecond) // the run's end reaches the Service first
+	}
 	return true, nil
 }
 
@@ -205,4 +211,33 @@ func TestNotifyPublishesAConversationActivity(t *testing.T) {
 			t.Fatalf("Notify(%q) accepted a reserved kind", kind)
 		}
 	}
+}
+
+// A runner whose turn ends while it is taking the steered message: the message is still shown in
+// the run, before its end.
+func TestSteerIsShownWhenTheTurnEndsAtOnce(t *testing.T) {
+	e, sr := newSteerEnv(t)
+	sr.finish = true
+	conv := e.conversation()
+	a := e.attach(conv, chat.RoleController, chat.StreamDeltas)
+	s := e.stream(conv, a, "head")
+	runID, _ := e.submit(conv, a, "hold")
+	first := s.until(deltaText("Working"))
+	e.must(http.StatusAccepted, "POST", "/conversations/"+conv+"/turns",
+		obj{"attachment": a, "text": "one more thing", "delivery": "now"})
+	rest := s.until(terminal)
+	run := ofRun(append(first, rest...), runID)
+	steer, end := -1, -1
+	for i, ev := range run {
+		if ev.Verb == chatstream.VerbActivity && ev.Kind == chat.ActivitySteer {
+			steer = i
+		}
+		if ev.IsTerminal() {
+			end = i
+		}
+	}
+	if steer < 0 || end < 0 || steer > end {
+		t.Fatalf("chat.steer at %d, end at %d: the message must be in the run before its end", steer, end)
+	}
+	wellFormed(t, run)
 }
