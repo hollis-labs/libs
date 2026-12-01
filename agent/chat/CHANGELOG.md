@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.4.1
+
+- Send now: a run's terminal event waits (up to 30 s) for a message being handed to it, so
+  `chat.steer` is always published in the run, before its end, also when the runner's turn ends
+  as soon as it takes the message. Before, such a message was taken but missing from the stream.
+  A run whose end is next takes no new steer: the text becomes an ordinary turn.
+
 ## v0.4.0
 
 - Send now: `POST /conversations/{id}/turns` takes `delivery: "now"` and

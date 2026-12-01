@@ -145,6 +145,11 @@ type activeRun struct {
 	// startMeta is merged into run.start's meta: an observed run's origin and
 	// the host's marker, so a run with no user message still carries them.
 	startMeta map[string]json.RawMessage
+	// steering counts SteerAs calls handing a message to this run; its
+	// terminal event waits for them, so a message the runner took is shown in
+	// the run. closing is set once the terminal event is next: no new steer.
+	steering int
+	closing  bool
 
 	run             Run // nil until the runner accepted the turn
 	preamble        bool
@@ -1021,6 +1026,7 @@ func (s *Service) SteerAs(ctx context.Context, conversationID string, in Submiss
 	digest := string(mustJSON([]any{"steer", in.Text, string(in.Context), string(in.Meta)}))
 	var (
 		ar      *activeRun
+		cv      *conv
 		st      Steerer
 		receipt Receipt
 		again   bool
@@ -1039,7 +1045,7 @@ func (s *Service) SteerAs(ctx context.Context, conversationID string, in Submiss
 		if (ok && held.Holder != att.ID) || (!ok && att.Role != RoleController) {
 			return ErrLeaseRequired
 		}
-		if c.run == nil || c.run.ended || c.run.run == nil || c.run.cancelRequested {
+		if c.run == nil || c.run.ended || c.run.run == nil || c.run.cancelRequested || c.run.closing {
 			return nil
 		}
 		if s.cfg.Intercept != nil {
@@ -1049,7 +1055,8 @@ func (s *Service) SteerAs(ctx context.Context, conversationID string, in Submiss
 		if !ok {
 			return ErrSteerUnsupported
 		}
-		ar, st = c.run, sr
+		ar, st, cv = c.run, sr, c
+		ar.steering++
 		return nil
 	})
 	if err != nil || again {
@@ -1058,13 +1065,21 @@ func (s *Service) SteerAs(ctx context.Context, conversationID string, in Submiss
 	if ar == nil {
 		return s.SubmitAs(ctx, conversationID, in)
 	}
+	release := func() {
+		cv.mu.Lock()
+		ar.steering--
+		cv.unlock()
+	}
 	took, err := st.Steer(ctx, in.Text)
 	if err != nil {
+		release()
 		return Receipt{}, fmt.Errorf("%w: steer: %w", ErrRunner, err)
 	}
 	if !took {
+		release()
 		return s.SubmitAs(ctx, conversationID, in)
 	}
+	defer release()
 	err = s.with(context.WithoutCancel(ctx), conversationID, func(c *conv, _ Conversation) error {
 		head, herr := s.head(ctx, conversationID)
 		if herr != nil {
@@ -1242,6 +1257,9 @@ func (s *Service) pump(c *conv, ar *activeRun) {
 			c.unlock()
 			return
 		}
+		if ev.IsTerminal() {
+			s.awaitSteers(c, ar)
+		}
 		if s.handle(c, ar, ev) {
 			return
 		}
@@ -1254,6 +1272,25 @@ func (s *Service) pump(c *conv, ar *activeRun) {
 		terminal = chatstream.Event{Verb: chatstream.VerbRunAbort, Reason: AbortCanceled}
 	}
 	s.forceEndLocked(c, ar, terminal)
+}
+
+// steerWait bounds how long a run's end waits for steers in flight.
+var steerWait = 30 * time.Second
+
+// awaitSteers holds a run's terminal event until the steers handed to it are
+// published in it, and stops new ones.
+func (s *Service) awaitSteers(c *conv, ar *activeRun) {
+	deadline := s.now().Add(steerWait)
+	for {
+		c.mu.Lock()
+		if ar.steering == 0 || !s.now().Before(deadline) {
+			ar.closing = true
+			c.unlock()
+			return
+		}
+		c.unlock()
+		time.Sleep(5 * time.Millisecond)
+	}
 }
 
 // handle publishes one runner event and reports whether the run is over.
