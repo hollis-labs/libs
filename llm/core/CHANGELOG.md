@@ -6,6 +6,16 @@ All notable changes to the `llm-core` module are documented here (the module was
 `llm/core/vX.Y.Z`. Repository-level changes (tooling, CI, docs) are in the root
 `CHANGELOG.md`.
 
+## [Unreleased]
+
+- Add `contracts.LaunchProfile` (schema `launch_profile/2`): the common launch
+  profile for every host. It covers harness, model (tier, name, vendor, effort),
+  per-harness model tiers, the permission mode (`default`, `accept-edits`,
+  `plan`, `auto`, `yolo`), env and secret-referenced env files, MCP servers,
+  limits, placement, and app extensions. `Resolve` layers a profile over its
+  ordered `extends` chain, `Overlay` applies a deployment or per-launch layer,
+  and `ResolvedModel` picks the concrete model.
+
 ## [0.5.0] - 2026-11-20
 
 - Add `llmtypes.CacheHint.TTL` and `ValidateTTL` for optional prompt-cache

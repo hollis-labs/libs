@@ -7,8 +7,8 @@ type LaunchOverrides struct {
 	Model    string `json:"model,omitempty" yaml:"model,omitempty"`
 }
 
-// Launch selects how the host launches the agent. Profile is a reference into a
-// host-side launch-profile; its schema is not this package's concern.
+// Launch selects how the host launches the agent. Profile is the id of a
+// [LaunchProfile]; Overrides apply on top of the resolved profile.
 type Launch struct {
 	Profile   string          `json:"profile" yaml:"profile"`
 	Overrides LaunchOverrides `json:"overrides,omitempty" yaml:"overrides,omitempty"`
