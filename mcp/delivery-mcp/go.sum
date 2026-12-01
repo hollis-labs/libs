@@ -15,6 +15,8 @@ github.com/google/jsonschema-go v0.4.3 h1:/DBOLZTfDow7pe2GmaJNhltueGTtDKICi8V8p+
 github.com/google/jsonschema-go v0.4.3/go.mod h1:r5quNTdLOYEz95Ru18zA0ydNbBuYoo9tgaYcxEYhJVE=
 github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=
 github.com/google/uuid v1.6.0/go.mod h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo=
+github.com/hollis-labs/libs/core/delivery v0.1.0 h1:q8XyAHLEoIpv/2LkpRKvlnQW5U1Ye1Mcne4Lp2E6tPU=
+github.com/hollis-labs/libs/core/delivery v0.1.0/go.mod h1:Zm8q0mKrUa7SnoIYoDGdVj3MVpt+HgSSw0ktI6rYSdw=
 github.com/hollis-labs/libs/core/panics v0.1.0 h1:mWJ9yPTRCBsLFprCNGIJrroehfh/g3UaDmLEH6gncB8=
 github.com/hollis-labs/libs/core/panics v0.1.0/go.mod h1:KugNEagpx3eqC72FOyQrrTcIzGD+hJb+EXkSV6jP4jU=
 github.com/hollis-labs/libs/mcp/plugin-mcp v0.10.0 h1:fRE5KAkHu1QOBWYVeEO4dxYhVrFt8dyo/9l0YlSAy8s=
