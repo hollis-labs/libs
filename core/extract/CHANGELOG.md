@@ -4,6 +4,8 @@ This module is versioned independently with `core/extract/vX.Y.Z` tags.
 
 ## Unreleased
 
+## v0.1.0 — 2026-12-01
+
 ### Security
 
 - yt-dlp calls pass the URL after `--`, and `ExtractVideoTranscript`, the
