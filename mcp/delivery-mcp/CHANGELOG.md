@@ -4,6 +4,8 @@ This module is versioned independently with `mcp/delivery-mcp/vX.Y.Z` tags.
 
 ## Unreleased
 
+## v0.1.0 — 2026-12-01
+
 ### Added
 
 - `Executor`: the `mcp` destination kind for `core/delivery`. Calls one tool on an MCP server
