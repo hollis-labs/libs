@@ -7,6 +7,11 @@
 //     generic Model helper [objects.Kind].
 //   - tag: the tag kind.
 //   - comment: the comment kind.
+//   - collection: the collection kind, an ordered set of objects.
+//   - forum: the forum, thread and post kinds.
+//   - document: the document kind.
+//   - attachment: the attachment kind, a reference to a stored blob.
+//   - inbox: the inbox-item kind, something waiting for review.
 //
 // The specs hold no storage and no service. App-private types stay with the
 // app.

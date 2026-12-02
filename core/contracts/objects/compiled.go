@@ -1,6 +1,8 @@
 package objects
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -17,6 +19,8 @@ type Compiled struct {
 	def    KindDef
 	hash   string
 	schema *jsonschema.Resolved
+	// edgeSchemas holds the compiled data schema of each edge that has one.
+	edgeSchemas map[string]*jsonschema.Resolved
 }
 
 // Compile validates a definition and prepares it for validating data.
@@ -26,11 +30,15 @@ func Compile(def KindDef) (*Compiled, error) {
 	if err != nil {
 		return nil, err
 	}
+	edges, err := checkEdges(def.Edges)
+	if err != nil {
+		return nil, fmt.Errorf("kind %s: %w", def.Ref(), err)
+	}
 	h, err := def.hash()
 	if err != nil {
 		return nil, err
 	}
-	return &Compiled{def: def, hash: h, schema: rs}, nil
+	return &Compiled{def: def, hash: h, schema: rs, edgeSchemas: edges}, nil
 }
 
 // Def returns a copy of the definition.
@@ -47,6 +55,7 @@ func (c *Compiled) Edge(name string) (EdgeSpec, bool) {
 	for _, e := range c.def.Edges {
 		if e.Name == name {
 			e.Targets = append([]string(nil), e.Targets...)
+			e.Schema = append(json.RawMessage(nil), e.Schema...)
 			return e, true
 		}
 	}
@@ -58,6 +67,33 @@ func (c *Compiled) Edge(name string) (EdgeSpec, bool) {
 func (c *Compiled) ValidateData(data []byte) error {
 	if err := validateInstance(c.schema, data); err != nil {
 		return fmt.Errorf("%s data: %w", c.Ref(), err)
+	}
+	return nil
+}
+
+// ValidateEdgeData checks the data of an edge of the given name against the
+// edge's data schema. Empty data (absent, or JSON null) stands for no data:
+// it is valid on an edge without a schema and is checked as {} on an edge
+// with one, so a schema with required properties refuses it. Data on an
+// edge without a schema is refused. Unknown properties, duplicate keys and
+// unsafe numbers are rejected.
+func (c *Compiled) ValidateEdgeData(name string, data []byte) error {
+	spec, ok := c.Edge(name)
+	if !ok {
+		return fmt.Errorf("%s declares no edge %q", c.Ref(), name)
+	}
+	none := len(bytes.TrimSpace(data)) == 0 || string(bytes.TrimSpace(data)) == "null"
+	rs := c.edgeSchemas[spec.Name]
+	switch {
+	case rs == nil && none:
+		return nil
+	case rs == nil:
+		return fmt.Errorf("%s edge %s: takes no data", c.Ref(), name)
+	case none:
+		data = []byte("{}")
+	}
+	if err := validateInstance(rs, data); err != nil {
+		return fmt.Errorf("%s edge %s data: %w", c.Ref(), name, err)
 	}
 	return nil
 }

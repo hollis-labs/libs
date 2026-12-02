@@ -95,6 +95,9 @@ type Meta struct {
 	Source       string     `json:"source,omitempty"`
 	Revision     int64      `json:"revision"`
 	TombstonedAt *time.Time `json:"tombstoned_at,omitempty"`
+	// TombstonedBy is the principal that tombstoned the object. It is set
+	// only with TombstonedAt.
+	TombstonedBy string `json:"tombstoned_by,omitempty"`
 }
 
 // NewID returns a new ULID string.
@@ -158,6 +161,9 @@ func (o Object) check() error {
 	}
 	if o.Meta.UpdatedAt.Before(o.Meta.CreatedAt) {
 		return errors.New("object: meta updated_at is before created_at")
+	}
+	if o.Meta.TombstonedBy != "" && o.Meta.TombstonedAt == nil {
+		return errors.New("object: meta tombstoned_by is set without tombstoned_at")
 	}
 	for i, t := range o.Tags {
 		if _, err := ulid.ParseStrict(t); err != nil {

@@ -65,7 +65,8 @@
           },
           "cardinality": { "$ref": "#/$defs/cardinality" },
           "inverse": { "$ref": "#/$defs/name" },
-          "ordered": { "type": "boolean" }
+          "ordered": { "type": "boolean" },
+          "schema": { "type": "object" }
         }
       }
     },

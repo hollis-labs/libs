@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "inbox-item, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "status"],
+  "properties": {
+    "title": { "type": "string", "minLength": 1, "maxLength": 500 },
+    "summary": { "type": "string", "maxLength": 4096 },
+    "status": { "enum": ["new", "accepted", "rejected", "archived"] },
+    "reasons": {
+      "type": "array",
+      "maxItems": 32,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "maxLength": 64,
+        "pattern": "^[a-z0-9][a-z0-9._-]*$"
+      }
+    },
+    "reviewer": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "note": { "type": "string", "maxLength": 4096 },
+    "decided_at": { "type": "string", "format": "date-time" }
+  },
+  "if": {
+    "required": ["status"],
+    "properties": { "status": { "enum": ["accepted", "rejected"] } }
+  },
+  "then": { "required": ["reviewer", "decided_at"] }
+}
