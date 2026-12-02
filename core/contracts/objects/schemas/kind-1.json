@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "kind definition, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "version", "schema", "lifecycle"],
+  "properties": {
+    "name": { "$ref": "#/$defs/name" },
+    "version": { "type": "integer", "minimum": 1 },
+    "parent": { "$ref": "#/$defs/name" },
+    "cardinality": { "$ref": "#/$defs/cardinality" },
+    "schema": { "type": "object" },
+    "lifecycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mutability", "retention"],
+      "properties": {
+        "mutability": { "enum": ["mutable", "revisioned", "append_only"] },
+        "retention": { "type": "string", "pattern": "^(keep|ttl:[0-9a-z.]+)$" },
+        "decay": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["half_life", "floor"],
+          "properties": {
+            "half_life": { "type": "string", "pattern": "^[0-9a-z.]+$" },
+            "floor": { "type": "number", "minimum": 0, "exclusiveMaximum": 1 }
+          }
+        }
+      }
+    },
+    "index": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "filter": { "type": "array", "items": { "$ref": "#/$defs/field" } },
+        "fulltext": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["field", "weight"],
+            "properties": {
+              "field": { "$ref": "#/$defs/field" },
+              "weight": { "type": "number", "exclusiveMinimum": 0 }
+            }
+          }
+        },
+        "embed": { "type": "array", "items": { "$ref": "#/$defs/field" } }
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "targets", "cardinality"],
+        "properties": {
+          "name": { "$ref": "#/$defs/name" },
+          "targets": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "anyOf": [{ "const": "*" }, { "$ref": "#/$defs/name" }]
+            }
+          },
+          "cardinality": { "$ref": "#/$defs/cardinality" },
+          "inverse": { "$ref": "#/$defs/name" },
+          "ordered": { "type": "boolean" }
+        }
+      }
+    },
+    "correlation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "required": { "type": "array", "items": { "$ref": "#/$defs/correlation_field" } },
+        "allowed": { "type": "array", "items": { "$ref": "#/$defs/correlation_field" } }
+      }
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9]*([_-][a-z0-9]+)*$"
+    },
+    "field": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"
+    },
+    "cardinality": { "enum": ["one", "many"] },
+    "correlation_field": {
+      "enum": ["project", "task", "session", "agent", "run", "trace", "workstream"]
+    }
+  }
+}

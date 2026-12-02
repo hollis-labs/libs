@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "object envelope, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "kind", "kind_version", "schema_hash", "namespace", "data", "meta"],
+  "properties": {
+    "id": { "$ref": "#/$defs/ulid" },
+    "kind": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9]*([_-][a-z0-9]+)*$"
+    },
+    "kind_version": { "type": "integer", "minimum": 1 },
+    "schema_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "namespace": { "type": "string", "minLength": 1, "maxLength": 512 },
+    "correlation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "project": { "$ref": "#/$defs/correlation_id" },
+        "task": { "$ref": "#/$defs/correlation_id" },
+        "session": { "$ref": "#/$defs/correlation_id" },
+        "agent": { "$ref": "#/$defs/correlation_id" },
+        "run": { "$ref": "#/$defs/correlation_id" },
+        "trace": { "$ref": "#/$defs/correlation_id" },
+        "workstream": { "$ref": "#/$defs/correlation_id" }
+      }
+    },
+    "data": { "type": "object" },
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["created_at", "updated_at", "revision"],
+      "properties": {
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" },
+        "created_by": { "type": "string", "minLength": 1 },
+        "updated_by": { "type": "string", "minLength": 1 },
+        "writer": { "type": "string", "minLength": 1 },
+        "source": { "type": "string", "minLength": 1 },
+        "revision": { "type": "integer", "minimum": 1 },
+        "tombstoned_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "tags": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/ulid" }
+    }
+  },
+  "$defs": {
+    "ulid": { "type": "string", "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$" },
+    "correlation_id": { "type": "string", "minLength": 1, "maxLength": 256 }
+  }
+}
