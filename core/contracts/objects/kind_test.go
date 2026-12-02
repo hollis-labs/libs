@@ -185,12 +185,16 @@ func TestMetaSchemaIsValidSchema(t *testing.T) {
 		if err := json.Unmarshal(raw, &m); err != nil {
 			t.Fatal(err)
 		}
-		// The meta-schema's "schema" (a JSON Schema) and the envelope's
-		// "data" are checked against their own schemas; everything else in
-		// both is closed.
+		// The meta-schema's "schema" and each edge's "schema" (JSON
+		// Schemas) and the envelope's "data" are checked against their own
+		// schemas; everything else in both is closed.
 		if props, ok := m["properties"].(map[string]any); ok {
 			delete(props, "schema")
 			delete(props, "data")
+			if edges, ok := props["edges"].(map[string]any); ok {
+				items := edges["items"].(map[string]any)
+				delete(items["properties"].(map[string]any), "schema")
+			}
 		}
 		if err := checkClosed("#", m); err != nil {
 			t.Fatalf("meta-schema itself must be closed: %v", err)

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "document, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "body"],
+  "properties": {
+    "title": { "type": "string", "minLength": 1, "maxLength": 500 },
+    "summary": { "type": "string", "maxLength": 4096 },
+    "body": { "type": "string", "minLength": 1, "maxLength": 1048576 },
+    "format": { "enum": ["markdown", "plain_text"] },
+    "doc_type": { "$ref": "#/$defs/slug" },
+    "source": { "$ref": "#/$defs/slug" },
+    "source_uri": { "type": "string", "minLength": 1, "maxLength": 2048 }
+  },
+  "$defs": {
+    "slug": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    }
+  }
+}

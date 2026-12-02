@@ -126,6 +126,10 @@ type EdgeSpec struct {
 	Inverse string `json:"inverse,omitempty"`
 	// Ordered edges keep a position; only for cardinality many.
 	Ordered bool `json:"ordered,omitempty"`
+	// Schema is the JSON Schema (draft 2020-12) of the edge's data, held
+	// to the same rules as a kind's data schema: an object schema, closed
+	// throughout. Without one, edges of this name carry no data.
+	Schema json.RawMessage `json:"schema,omitempty"`
 }
 
 // AllowsTarget reports whether kind is a valid target of the edge.
@@ -184,8 +188,9 @@ func ParseKindDef(data []byte) (KindDef, error) {
 // schema compiles, its root is an object schema and every object schema in
 // it is closed; a child kind names a parent other than itself and has a
 // cardinality; index fields exist in the schema and are not repeated; edges
-// have unique names other than [ExtendsEdge], well-formed targets and
-// ordering only with cardinality many; each correlation field appears once.
+// have unique names other than [ExtendsEdge], well-formed targets, ordering
+// only with cardinality many and, when they have one, a data schema held to
+// the rules of the kind's schema; each correlation field appears once.
 //
 // Whether a parent is registered is a [Registry] check.
 func (d KindDef) Validate() error {
@@ -251,7 +256,7 @@ func (d KindDef) check() (*jsonschema.Resolved, error) {
 	if err := checkIndex(root, d.Index); err != nil {
 		return nil, fail("%v", err)
 	}
-	if err := checkEdges(d.Edges); err != nil {
+	if _, err := checkEdges(d.Edges); err != nil {
 		return nil, fail("%v", err)
 	}
 	if err := checkCorrelationRule(d.Correlation); err != nil {
@@ -428,7 +433,17 @@ func checkIndex(root map[string]any, ix Index) error {
 	return check("embed", ix.Embed)
 }
 
-func checkEdges(edges []EdgeSpec) error {
+// checkEdges checks the edge specs and returns the compiled data schema of
+// each edge that has one.
+func checkEdges(edges []EdgeSpec) (map[string]*jsonschema.Resolved, error) {
+	schemas := map[string]*jsonschema.Resolved{}
+	if err := checkEdgeSpecs(edges, schemas); err != nil {
+		return nil, err
+	}
+	return schemas, nil
+}
+
+func checkEdgeSpecs(edges []EdgeSpec, schemas map[string]*jsonschema.Resolved) error {
 	seen := map[string]bool{}
 	for _, e := range edges {
 		if !ValidName(e.Name) {
@@ -468,6 +483,13 @@ func checkEdges(edges []EdgeSpec) error {
 		}
 		if e.Inverse != "" && !ValidName(e.Inverse) {
 			return fmt.Errorf("edge %s: invalid inverse %q", e.Name, e.Inverse)
+		}
+		if len(e.Schema) > 0 {
+			_, rs, err := checkDataSchema(e.Schema)
+			if err != nil {
+				return fmt.Errorf("edge %s: %v", e.Name, err)
+			}
+			schemas[e.Name] = rs
 		}
 	}
 	return nil
@@ -525,6 +547,11 @@ func (d KindDef) normalized() KindDef {
 	if len(d.Edges) == 0 {
 		d.Edges = nil
 	}
+	for i := range d.Edges {
+		if len(d.Edges[i].Schema) == 0 {
+			d.Edges[i].Schema = nil
+		}
+	}
 	if len(d.Correlation.Required) == 0 {
 		d.Correlation.Required = nil
 	}
@@ -549,6 +576,7 @@ func (d KindDef) clone() KindDef {
 		edges := make([]EdgeSpec, len(d.Edges))
 		for i, e := range d.Edges {
 			e.Targets = slices.Clone(e.Targets)
+			e.Schema = slices.Clone(e.Schema)
 			edges[i] = e
 		}
 		d.Edges = edges

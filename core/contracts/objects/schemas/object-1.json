@@ -40,7 +40,8 @@
         "writer": { "type": "string", "minLength": 1 },
         "source": { "type": "string", "minLength": 1 },
         "revision": { "type": "integer", "minimum": 1 },
-        "tombstoned_at": { "type": "string", "format": "date-time" }
+        "tombstoned_at": { "type": "string", "format": "date-time" },
+        "tombstoned_by": { "type": "string", "minLength": 1 }
       }
     },
     "tags": {

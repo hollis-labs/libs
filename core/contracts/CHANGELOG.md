@@ -4,6 +4,41 @@ This module is versioned independently with `core/contracts/vX.Y.Z` tags.
 
 ## Unreleased
 
+## v0.2.0 — 2026-12-02
+
+### Added
+
+- `objects`: `EdgeSpec.Schema`, an optional JSON Schema (draft 2020-12) for
+  an edge's data, held to the rules of a kind's data schema (an object schema,
+  closed throughout). The meta-schema `kind-1.json` accepts it; it is optional,
+  so existing definitions and their hashes are unchanged.
+- `objects`: `Compiled.ValidateEdgeData`. An edge without a schema takes no
+  data; on an edge with one, absent data is checked as `{}`.
+- `objects`: `Meta.TombstonedBy` (`tombstoned_by`), the principal that
+  tombstoned the object, in the envelope schema `object-1.json` as an optional
+  property; it requires `tombstoned_at`.
+- `collection`: the `collection` kind, version 1 (mutable), with an ordered
+  `contains` edge to any kind (inverse `collections`) whose data is an optional
+  note.
+- `forum`: the `forum` and `thread` kinds (mutable) and the `post` kind
+  (revisioned), version 1. `forum —has→ thread` (unordered, inverse `forum`),
+  `thread —has→ post` (ordered, inverse `thread`), `post —reply_to→ post`
+  (inverse `replies`).
+- `document`: the `document` kind, version 1 (revisioned): title, summary,
+  body, format, doc_type, source, source_uri, with a `supersedes` edge to a
+  document (inverse `superseded_by`).
+- `attachment`: the `attachment` kind, version 1 (append-only): a blob
+  reference (uri, media_type, size, sha256, name, description), no bytes, with
+  an `attached_to` edge to any kind (inverse `attachments`).
+- `inbox`: the `inbox-item` kind, version 1 (revisioned): status (new,
+  accepted, rejected, archived), reasons, reviewer, note, decided_at, with a
+  `subject` edge to any kind (inverse `inbox_items`); `CanTransition` and
+  `Item.Decide`.
+
+### Unchanged
+
+- `tag/1` and `comment/1` definitions and hashes.
+
 ## v0.1.0 — 2026-12-02
 
 ### Added

@@ -11,6 +11,11 @@ hold no storage and no service.
 | `objects` | The object envelope, the kind definition and its meta-schema, edge specs, the definition hash, an in-memory kind registry, and the `Kind[T]` Model helper. |
 | `tag` | The `tag` kind, version 1. |
 | `comment` | The `comment` kind, version 1, with an `on` edge to any kind. |
+| `collection` | The `collection` kind, version 1, with an ordered `contains` edge to any kind. |
+| `forum` | The `forum`, `thread` and `post` kinds, version 1: `forum —has→ thread —has(ordered)→ post`, `post —reply_to→ post`. |
+| `document` | The `document` kind, version 1, with a `supersedes` edge to a document. |
+| `attachment` | The `attachment` kind, version 1: a blob reference, with an `attached_to` edge to any kind. |
+| `inbox` | The `inbox-item` kind, version 1: review status, with a `subject` edge to any kind. |
 
 ## Kinds
 
@@ -29,7 +34,16 @@ Every shared primitive is a *kind*, identified by `name` and an integer
 - `index`: `filter`, weighted `fulltext` and `embed` fields. Fields that are
   not named are never indexed. Each field must be a property in `schema`.
 - `edges`: allowed outgoing edges, each with `name`, `targets` (kind names or
-  `*`), `cardinality`, an optional `inverse` and `ordered`.
+  `*`), `cardinality`, an optional `inverse`, `ordered` and an optional
+  `schema` for the edge's data, held to the same rules as the kind's `schema`.
+  An edge without a `schema` carries no data (`Compiled.ValidateEdgeData`).
+
+  An edge spec is declared on its source kind. An edge that any kind may hold
+  toward a kind ("`* —attachment→ attachment`") is declared the other way
+  round, on that kind toward `*`, and read from the other end by its inverse:
+  `comment —on→ *` (read as `comments`), `attachment —attached_to→ *`
+  (`attachments`), `inbox-item —subject→ *` (`inbox_items`). Existing kinds
+  need no new version to gain it.
 - `correlation`: the correlation IDs an object of the kind must carry
   (`required`) or may carry (`allowed`). Any other correlation ID is rejected.
 
@@ -51,7 +65,8 @@ The envelope (`objects/schemas/object-1.json`) carries `id` (ULID), `kind`,
 `kind_version`, `schema_hash`, a scope-rooted `namespace` (`project/<id>/...`,
 `user/<id>/...`, `app/<id>/...`, `org/<id>/...`, `session/<id>/...`,
 `system/...`), typed `correlation`, the kind's `data`, system-owned `meta` and
-`tags` (tag object IDs). Edges are stored outside the envelope.
+`tags` (tag object IDs). Edges are stored outside the envelope. A tombstoned
+object carries `meta.tombstoned_at` and `meta.tombstoned_by`.
 
 ## Use
 
