@@ -1,0 +1,38 @@
+{
+  "description": "Tags are read only from the directive line, and only as whole tokens starting with a letter.",
+  "input": {
+    "text": "#heading and +project in text\n::note C++ issue #12 x+y a#b"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "C++ issue #12 x+y a#b",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 1
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 1
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "690bf34e8fc39d776157570006ba09575b4ad4942cb28d8a41ee2dba1cb3998d"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

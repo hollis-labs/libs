@@ -1,0 +1,93 @@
+{
+  "description": "Turns are scanned line by line; segments and scopes span turns.",
+  "input": {
+    "turns": [
+      {
+        "id": "m1",
+        "role": "user",
+        "text": "::topic Static sites\nI moved my blog to a static generator."
+      },
+      {
+        "id": "m2",
+        "role": "assistant",
+        "text": "Nice. Build times drop and hosting is cheap.\nYou lose server-side search, though."
+      },
+      {
+        "id": "m3",
+        "role": "user",
+        "text": "::draft This would make a good blog post"
+      }
+    ]
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "topic",
+        "canonical": "topic",
+        "category": "structure",
+        "prompt": "Static sites",
+        "position": {
+          "unit": "turn",
+          "turn_id": "m1",
+          "line": 1,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "3a8535083a146104646269afa001438210e4a5e5075f385eed9553e2f68ca573"
+      },
+      {
+        "id": "d2",
+        "command": "draft",
+        "canonical": "draft",
+        "category": "action",
+        "prompt": "This would make a good blog post",
+        "position": {
+          "unit": "turn",
+          "turn_id": "m3",
+          "line": 1,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "scope": {
+          "start": {
+            "unit": "turn",
+            "turn_id": "m1",
+            "line": 1
+          },
+          "end": {
+            "unit": "turn",
+            "turn_id": "m2",
+            "line": 2
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "d67b5ae2a2540a28753dc6dc63dc4125c9e824fe855604dc89d00a9e6fc70dfe"
+      }
+    ],
+    "segments": [
+      {
+        "id": "s1",
+        "kind": "topic",
+        "title": "Static sites",
+        "span": {
+          "start": {
+            "unit": "turn",
+            "turn_id": "m1",
+            "line": 1
+          },
+          "end": {
+            "unit": "turn",
+            "turn_id": "m3",
+            "line": 1
+          }
+        }
+      }
+    ],
+    "diagnostics": []
+  }
+}

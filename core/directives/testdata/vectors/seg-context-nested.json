@@ -1,0 +1,161 @@
+{
+  "description": "Contexts nest; context_end closes the innermost one.",
+  "input": {
+    "text": "::context_start Outer\nouter text\n::context_start Inner\ninner text\n::note inner\n::context_end\n::note outer\n::context_end"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "context_start",
+        "canonical": "context_start",
+        "category": "structure",
+        "prompt": "Outer",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "3df32251e20dbf6073f69d9e811738f90d806f1464be9ee84a8a54832d4a013d"
+      },
+      {
+        "id": "d2",
+        "command": "context_start",
+        "canonical": "context_start",
+        "category": "structure",
+        "prompt": "Inner",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 1
+        },
+        "segment_id": "s2",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "987ff54aaa111d608537fded0d0079c45f4af474977c7cff27c12bb4a7aba5e2"
+      },
+      {
+        "id": "d3",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "inner",
+        "position": {
+          "unit": "line",
+          "line": 5,
+          "col": 1
+        },
+        "segment_id": "s2",
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 3
+          },
+          "end": {
+            "unit": "line",
+            "line": 4
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "638a54087c9ebcea86df2e9ac9beee06b1c891fbc93370d8f21132a69970330b"
+      },
+      {
+        "id": "d4",
+        "command": "context_end",
+        "canonical": "context_end",
+        "category": "structure",
+        "prompt": "",
+        "position": {
+          "unit": "line",
+          "line": 6,
+          "col": 1
+        },
+        "segment_id": "s2",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "7db240389fab9125f69af3c9d372927d9cb4a6c28d40005d6c1140e2bc3eb92b"
+      },
+      {
+        "id": "d5",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "outer",
+        "position": {
+          "unit": "line",
+          "line": 7,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 6
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "c12df4046071fad65961fe32969b68357bc7121246a34129cf42525448eb28e5"
+      },
+      {
+        "id": "d6",
+        "command": "context_end",
+        "canonical": "context_end",
+        "category": "structure",
+        "prompt": "",
+        "position": {
+          "unit": "line",
+          "line": 8,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "7db240389fab9125f69af3c9d372927d9cb4a6c28d40005d6c1140e2bc3eb92b"
+      }
+    ],
+    "segments": [
+      {
+        "id": "s1",
+        "kind": "context",
+        "title": "Outer",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 8
+          }
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "context",
+        "title": "Inner",
+        "parent_id": "s1",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 3
+          },
+          "end": {
+            "unit": "line",
+            "line": 6
+          }
+        }
+      }
+    ],
+    "diagnostics": []
+  }
+}

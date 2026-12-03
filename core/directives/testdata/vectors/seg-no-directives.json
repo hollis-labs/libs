@@ -1,0 +1,12 @@
+{
+  "description": "Plain text without directives.",
+  "input": {
+    "text": "Just a message.\n\nWith two paragraphs."
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [],
+    "segments": [],
+    "diagnostics": []
+  }
+}

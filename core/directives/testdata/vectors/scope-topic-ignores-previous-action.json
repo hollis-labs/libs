@@ -1,0 +1,97 @@
+{
+  "description": "Inside a segment every action scopes from the segment start, earlier actions included.",
+  "input": {
+    "text": "::topic Deploys\nBlue-green works.\n::note blue-green\nCanary is next.\n::note canary"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "topic",
+        "canonical": "topic",
+        "category": "structure",
+        "prompt": "Deploys",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "d348804f93b262b9a9202a5ffb28112854c33afcc8c7ac6f3c40c25f88451654"
+      },
+      {
+        "id": "d2",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "blue-green",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 2
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "0d4cf521628e7b95357a7f0612b573b225239f6a2790b8be012867ed36342909"
+      },
+      {
+        "id": "d3",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "canary",
+        "position": {
+          "unit": "line",
+          "line": 5,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 4
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "46cf5df848d8295af266805f92219b41512839b98eaa9e9d141f6eb57b281cf3"
+      }
+    ],
+    "segments": [
+      {
+        "id": "s1",
+        "kind": "topic",
+        "title": "Deploys",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 5
+          }
+        }
+      }
+    ],
+    "diagnostics": []
+  }
+}

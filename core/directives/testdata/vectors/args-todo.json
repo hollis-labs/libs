@@ -1,0 +1,32 @@
+{
+  "description": "Declared args come right after the command; the rest is the prompt.",
+  "input": {
+    "text": "::todo due=friday priority=high Ship the parser"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "todo",
+        "canonical": "todo",
+        "category": "action",
+        "args": {
+          "due": "friday",
+          "priority": "high"
+        },
+        "prompt": "Ship the parser",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "067b9ee20404f7a158da256b17be4ee334fa64bbf7eed9776cf65b96cf70dc46"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

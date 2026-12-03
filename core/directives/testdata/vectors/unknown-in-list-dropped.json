@@ -1,0 +1,29 @@
+{
+  "description": "An unknown command in a list item falls below review and is only a diagnostic.",
+  "input": {
+    "text": "- ::foo bar"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [],
+    "segments": [],
+    "diagnostics": [
+      {
+        "severity": "info",
+        "code": "dropped",
+        "message": "not a directive: confidence 0.45 is below the review threshold 0.5",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 3
+        },
+        "command": "foo",
+        "confidence": 0.45,
+        "reasons": [
+          "unknown_command",
+          "in_list_item"
+        ]
+      }
+    ]
+  }
+}

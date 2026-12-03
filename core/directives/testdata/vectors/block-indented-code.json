@@ -1,0 +1,38 @@
+{
+  "description": "Indented four columns after a blank line is code.",
+  "input": {
+    "text": "Example:\n\n    ::note in code\n\t::note tab code\n\n::note real"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "real",
+        "position": {
+          "unit": "line",
+          "line": 6,
+          "col": 1
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 4
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "e6cab7ae2472c3731a03bd0a2019afde7fa35a72f793a734e79977ac2eea222c"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

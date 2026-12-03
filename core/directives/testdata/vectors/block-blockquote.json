@@ -1,0 +1,38 @@
+{
+  "description": "Blockquoted lines are not directives.",
+  "input": {
+    "text": "> ::note quoted\n>::todo quoted too\n::note real"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "real",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 1
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 2
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "4ed31d67c39f15b1e3ca6b544f3e8649282b63dfde66de221886ba929dc2451d"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

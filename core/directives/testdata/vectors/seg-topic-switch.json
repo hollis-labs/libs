@@ -1,0 +1,102 @@
+{
+  "description": "A second topic closes the first; the action scopes only the second.",
+  "input": {
+    "text": "::topic Caching\nUse a write-through cache.\n::topic Hiring\nWe need a second reviewer.\n::todo Post the job description"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "topic",
+        "canonical": "topic",
+        "category": "structure",
+        "prompt": "Caching",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "7526e3a1693364ed8a5f749225af3af3fa2b263ac7d6b6db8728f577cb4957b7"
+      },
+      {
+        "id": "d2",
+        "command": "topic",
+        "canonical": "topic",
+        "category": "structure",
+        "prompt": "Hiring",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 1
+        },
+        "segment_id": "s2",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "74119e7bd91d6be5b0ada5320d63995dc2a87498ce512f411fa391ce7437d978"
+      },
+      {
+        "id": "d3",
+        "command": "todo",
+        "canonical": "todo",
+        "category": "action",
+        "prompt": "Post the job description",
+        "position": {
+          "unit": "line",
+          "line": 5,
+          "col": 1
+        },
+        "segment_id": "s2",
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 3
+          },
+          "end": {
+            "unit": "line",
+            "line": 4
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "c6556757ec5ef14c9a74d428f1067fa11050b99c8ef1f7a48bd31fa383dea06b"
+      }
+    ],
+    "segments": [
+      {
+        "id": "s1",
+        "kind": "topic",
+        "title": "Caching",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 2
+          }
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "topic",
+        "title": "Hiring",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 3
+          },
+          "end": {
+            "unit": "line",
+            "line": 5
+          }
+        }
+      }
+    ],
+    "diagnostics": []
+  }
+}

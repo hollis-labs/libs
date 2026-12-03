@@ -1,0 +1,125 @@
+{
+  "description": "A known command in a list item is held for review.",
+  "input": {
+    "text": "Groceries\n- ::todo buy milk\n* ::todo buy eggs\n1. ::idea a list\n2) ::idea b list"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "todo",
+        "canonical": "todo",
+        "category": "action",
+        "prompt": "buy milk",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 3
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 1
+          }
+        },
+        "confidence": 0.75,
+        "status": "review",
+        "reasons": [
+          "in_list_item"
+        ],
+        "hash": "7e0abfb9d707f4f598689755bec5c577b8f9106dd6d6dbfc8216991fed17e447"
+      },
+      {
+        "id": "d2",
+        "command": "todo",
+        "canonical": "todo",
+        "category": "action",
+        "prompt": "buy eggs",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 3
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 2
+          }
+        },
+        "confidence": 0.75,
+        "status": "review",
+        "reasons": [
+          "in_list_item"
+        ],
+        "hash": "a1af7d97eb4e9b0a9dcf1d25a18bbe27ab2effd1f80b7599fdb382ecf316cc13"
+      },
+      {
+        "id": "d3",
+        "command": "idea",
+        "canonical": "idea",
+        "category": "action",
+        "prompt": "a list",
+        "position": {
+          "unit": "line",
+          "line": 4,
+          "col": 4
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 3
+          }
+        },
+        "confidence": 0.75,
+        "status": "review",
+        "reasons": [
+          "in_list_item"
+        ],
+        "hash": "4269e55af06ee2227b964f86d888c5e743fe6d82bc0c62458891df5c4323b3da"
+      },
+      {
+        "id": "d4",
+        "command": "idea",
+        "canonical": "idea",
+        "category": "action",
+        "prompt": "b list",
+        "position": {
+          "unit": "line",
+          "line": 5,
+          "col": 4
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 4
+          }
+        },
+        "confidence": 0.75,
+        "status": "review",
+        "reasons": [
+          "in_list_item"
+        ],
+        "hash": "4256330a00dfd0c0b27cd7a4750571e98483b7b931d0ec91a1de19ec5da3cd8a"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

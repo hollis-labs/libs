@@ -1,0 +1,33 @@
+{
+  "description": "#tag and +tag tokens in the prompt become tags, deduplicated; the prompt stays verbatim.",
+  "input": {
+    "text": "::draft #blog +writing This would make a good post #blog (#series)"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "draft",
+        "canonical": "draft",
+        "category": "action",
+        "prompt": "#blog +writing This would make a good post #blog (#series)",
+        "tags": [
+          "#blog",
+          "+writing",
+          "#series"
+        ],
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "7805fdfdb53bf639d52bf12bfe7ce960acc5a4c13d143d5a8641e646d17b9cf7"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

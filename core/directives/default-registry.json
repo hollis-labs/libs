@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "name": "topic",
+      "aliases": ["new-topic"],
+      "category": "structure",
+      "structure": "topic",
+      "description": "Start a new top-level topic, closing the previous one. The rest of the line is the topic title."
+    },
+    {
+      "name": "context_start",
+      "aliases": ["ctx"],
+      "category": "structure",
+      "structure": "context_start",
+      "description": "Open an explicit context frame inside the current segment. The rest of the line is an optional title."
+    },
+    {
+      "name": "context_end",
+      "aliases": ["ctx_end"],
+      "category": "structure",
+      "structure": "context_end",
+      "description": "Close the innermost open context frame."
+    },
+    {
+      "name": "zoom",
+      "aliases": ["z"],
+      "category": "structure",
+      "structure": "zoom",
+      "description": "Open a nested focus on a detail of the current segment. The rest of the line is an optional hint."
+    },
+    {
+      "name": "zoom_out",
+      "aliases": ["zo"],
+      "category": "structure",
+      "structure": "zoom_out",
+      "description": "Close the innermost open zoom."
+    },
+    {
+      "name": "config",
+      "category": "config",
+      "args": {"open": true},
+      "description": "Set key=value settings for the enclosing segment and everything nested in it."
+    },
+    {
+      "name": "retry",
+      "category": "meta",
+      "description": "Run a previous directive again. The rest of the line names it (its id or hash); without it, the previous action."
+    },
+    {
+      "name": "note",
+      "aliases": ["n"],
+      "category": "action",
+      "description": "Record the scope, or the prompt about it, as a note."
+    },
+    {
+      "name": "todo",
+      "aliases": ["task"],
+      "category": "action",
+      "args": {
+        "keys": [
+          {"name": "due", "description": "When it is due, as written (a date or a phrase)."},
+          {"name": "priority", "enum": ["low", "normal", "high"], "description": "How urgent it is."}
+        ]
+      },
+      "description": "Create a task from the prompt, using the scope for context."
+    },
+    {
+      "name": "idea",
+      "category": "action",
+      "description": "Capture an idea drawn from the scope."
+    },
+    {
+      "name": "follow-up",
+      "aliases": ["followup"],
+      "category": "action",
+      "args": {
+        "keys": [
+          {"name": "with", "description": "Who or what to follow up with."},
+          {"name": "due", "description": "When, as written."}
+        ]
+      },
+      "description": "Something in the scope needs a later follow-up."
+    },
+    {
+      "name": "question",
+      "aliases": ["q"],
+      "category": "action",
+      "description": "An open question about the scope, to answer or research later."
+    },
+    {
+      "name": "draft",
+      "category": "action",
+      "args": {
+        "keys": [
+          {"name": "format", "description": "What to draft, for example post, email or doc."}
+        ]
+      },
+      "description": "Draft a piece of writing from the scope, as the prompt describes."
+    },
+    {
+      "name": "wiki",
+      "category": "action",
+      "args": {
+        "keys": [
+          {"name": "page", "description": "The page to create or update."}
+        ]
+      },
+      "description": "Add what the scope establishes to a knowledge page."
+    },
+    {
+      "name": "remind",
+      "category": "action",
+      "args": {
+        "keys": [
+          {"name": "at", "description": "When to remind, as written."}
+        ]
+      },
+      "description": "Remind about the prompt (or the scope) later."
+    },
+    {
+      "name": "extract",
+      "category": "action",
+      "args": {
+        "keys": [
+          {"name": "as", "description": "What to extract, for example entities, decisions or links."}
+        ]
+      },
+      "description": "Extract structured data from the scope."
+    },
+    {
+      "name": "adr",
+      "category": "action",
+      "description": "Record the decision made in the scope as an architecture decision record."
+    }
+  ]
+}

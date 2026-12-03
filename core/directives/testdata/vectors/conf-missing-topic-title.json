@@ -1,0 +1,73 @@
+{
+  "description": "A topic without a title loses 0.1.",
+  "input": {
+    "text": "::topic\ntext\n::note x"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "topic",
+        "canonical": "topic",
+        "category": "structure",
+        "prompt": "",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 0.9,
+        "status": "accepted",
+        "reasons": [
+          "missing_title"
+        ],
+        "hash": "ae58eece6096b12a3ac6b085b47ff7e0ece9767e55a5eea4bf5d4dd59ea42fdd"
+      },
+      {
+        "id": "d2",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "x",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 2
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "75ec8c82ed2c379b053d0d3327122c64eae0eb8b4a06964b7e751bfc3aac32a8"
+      }
+    ],
+    "segments": [
+      {
+        "id": "s1",
+        "kind": "topic",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 3
+          }
+        }
+      }
+    ],
+    "diagnostics": []
+  }
+}

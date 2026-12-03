@@ -1,0 +1,38 @@
+{
+  "description": "A tilde fence closes only on a fence at least as long; inner shorter fences are content.",
+  "input": {
+    "text": "~~~~ md\n~~~\n::todo in code\n~~~\n~~~~\n::todo outside"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "todo",
+        "canonical": "todo",
+        "category": "action",
+        "prompt": "outside",
+        "position": {
+          "unit": "line",
+          "line": 6,
+          "col": 1
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 5
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "0bde78878eadc9aef7288b5aefe43018f65e3ea5cdcd1e71e47072459148e624"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "description": "Indented four columns continuing a paragraph is a candidate with a deduction.",
+  "input": {
+    "text": "A paragraph line\n    ::note continuation"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "continuation",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 5
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 1
+          }
+        },
+        "confidence": 0.85,
+        "status": "accepted",
+        "reasons": [
+          "indented"
+        ],
+        "hash": "450d3f00c909a04576412768e92e58a37bdacb08defc18f995e11cbd478017f2"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

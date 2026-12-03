@@ -1,0 +1,66 @@
+{
+  "description": "A review-status action is not a boundary; the next action's scope includes it.",
+  "input": {
+    "text": "Text one.\n::someday maybe later\nText two.\n::note both"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "someday",
+        "canonical": "someday",
+        "category": "action",
+        "prompt": "maybe later",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 1
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 1
+          }
+        },
+        "confidence": 0.7,
+        "status": "review",
+        "reasons": [
+          "unknown_command"
+        ],
+        "hash": "2e8c48edb6d6af3f0b47040ed68447435736bd762b216e788e034dd8ced5ec01"
+      },
+      {
+        "id": "d2",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "both",
+        "position": {
+          "unit": "line",
+          "line": 4,
+          "col": 1
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 3
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "afc5353ebdbffb21450346899da7fd3accb34e1d232c5fcb5c5204eb1498dd5b"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

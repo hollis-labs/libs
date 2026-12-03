@@ -1,0 +1,219 @@
+{
+  "description": "The default aliases resolve to their canonical commands.",
+  "input": {
+    "text": "::ctx Frame\n::z detail\ntext\n::n a note\n::q a question\n::followup with=sam check in\n::task priority=low tidy up\n::zo\n::ctx_end"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "ctx",
+        "canonical": "context_start",
+        "category": "structure",
+        "prompt": "Frame",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "a6113947fcb7781048776623db6c8ea732b8a69db2ad640617f363e4d128773e"
+      },
+      {
+        "id": "d2",
+        "command": "z",
+        "canonical": "zoom",
+        "category": "structure",
+        "prompt": "detail",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 1
+        },
+        "segment_id": "s2",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "6873eb717e7511e03f348421862066b4bcbef32f2a5ac1b24389a636766ace09"
+      },
+      {
+        "id": "d3",
+        "command": "n",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "a note",
+        "position": {
+          "unit": "line",
+          "line": 4,
+          "col": 1
+        },
+        "segment_id": "s2",
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 2
+          },
+          "end": {
+            "unit": "line",
+            "line": 3
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "4217d68c1ec324f9873b9c5c3464a244c573dc5c00b61ea1b72f23893dedc41b"
+      },
+      {
+        "id": "d4",
+        "command": "q",
+        "canonical": "question",
+        "category": "action",
+        "prompt": "a question",
+        "position": {
+          "unit": "line",
+          "line": 5,
+          "col": 1
+        },
+        "segment_id": "s2",
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 2
+          },
+          "end": {
+            "unit": "line",
+            "line": 4
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "4fbb59bd0d37a557058ea8ab8839f2a5e41a065fc271589d17e3b4f018fd9cde"
+      },
+      {
+        "id": "d5",
+        "command": "followup",
+        "canonical": "follow-up",
+        "category": "action",
+        "args": {
+          "with": "sam"
+        },
+        "prompt": "check in",
+        "position": {
+          "unit": "line",
+          "line": 6,
+          "col": 1
+        },
+        "segment_id": "s2",
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 2
+          },
+          "end": {
+            "unit": "line",
+            "line": 5
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "fd45b3992eee0dd34b035483910057fdb74bc97c5dcc42b6cb9c1e960ea04394"
+      },
+      {
+        "id": "d6",
+        "command": "task",
+        "canonical": "todo",
+        "category": "action",
+        "args": {
+          "priority": "low"
+        },
+        "prompt": "tidy up",
+        "position": {
+          "unit": "line",
+          "line": 7,
+          "col": 1
+        },
+        "segment_id": "s2",
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 2
+          },
+          "end": {
+            "unit": "line",
+            "line": 6
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "2a8ea0702c1086bb88f271eebe5c212eced539932f2a41a41ed23482546956aa"
+      },
+      {
+        "id": "d7",
+        "command": "zo",
+        "canonical": "zoom_out",
+        "category": "structure",
+        "prompt": "",
+        "position": {
+          "unit": "line",
+          "line": 8,
+          "col": 1
+        },
+        "segment_id": "s2",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "ad3fa0057d6e1a8d64f232c16491b905ba395bf1ea680fa7884425ba52c2d7b3"
+      },
+      {
+        "id": "d8",
+        "command": "ctx_end",
+        "canonical": "context_end",
+        "category": "structure",
+        "prompt": "",
+        "position": {
+          "unit": "line",
+          "line": 9,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "7db240389fab9125f69af3c9d372927d9cb4a6c28d40005d6c1140e2bc3eb92b"
+      }
+    ],
+    "segments": [
+      {
+        "id": "s1",
+        "kind": "context",
+        "title": "Frame",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 9
+          }
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "zoom",
+        "title": "detail",
+        "parent_id": "s1",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 2
+          },
+          "end": {
+            "unit": "line",
+            "line": 8
+          }
+        }
+      }
+    ],
+    "diagnostics": []
+  }
+}

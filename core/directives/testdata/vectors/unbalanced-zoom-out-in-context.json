@@ -1,0 +1,118 @@
+{
+  "description": "zoom_out does not close a context.",
+  "input": {
+    "text": "::context_start Frame\ntext\n::zoom_out\n::note x\n::context_end"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "context_start",
+        "canonical": "context_start",
+        "category": "structure",
+        "prompt": "Frame",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "a6113947fcb7781048776623db6c8ea732b8a69db2ad640617f363e4d128773e"
+      },
+      {
+        "id": "d2",
+        "command": "zoom_out",
+        "canonical": "zoom_out",
+        "category": "structure",
+        "prompt": "",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 0.7,
+        "status": "review",
+        "reasons": [
+          "unbalanced_end"
+        ],
+        "hash": "ad3fa0057d6e1a8d64f232c16491b905ba395bf1ea680fa7884425ba52c2d7b3"
+      },
+      {
+        "id": "d3",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "x",
+        "position": {
+          "unit": "line",
+          "line": 4,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 3
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "323bb8deade0ea9a6cdd5685dc121aa1541dfcc3ee98c0b0777e7a66f0a08e1b"
+      },
+      {
+        "id": "d4",
+        "command": "context_end",
+        "canonical": "context_end",
+        "category": "structure",
+        "prompt": "",
+        "position": {
+          "unit": "line",
+          "line": 5,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "7db240389fab9125f69af3c9d372927d9cb4a6c28d40005d6c1140e2bc3eb92b"
+      }
+    ],
+    "segments": [
+      {
+        "id": "s1",
+        "kind": "context",
+        "title": "Frame",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 5
+          }
+        }
+      }
+    ],
+    "diagnostics": [
+      {
+        "severity": "warning",
+        "code": "unbalanced_end",
+        "message": "zoom_out with no open zoom segment",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 1
+        },
+        "command": "zoom_out"
+      }
+    ]
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "description": "A line over max_line_length loses 0.2.",
+  "input": {
+    "text": "::note word word word word word word word word word word "
+  },
+  "options": {
+    "max_line_length": 40
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "word word word word word word word word word word",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "confidence": 0.8,
+        "status": "accepted",
+        "reasons": [
+          "long_line"
+        ],
+        "hash": "0ab6eb9b007a3dc9c70af58d16c0b4f0fee64b273cc3ea7f1165d1215d2fd1db"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

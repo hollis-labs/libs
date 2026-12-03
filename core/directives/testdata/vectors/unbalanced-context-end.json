@@ -1,0 +1,68 @@
+{
+  "description": "A context_end with nothing open is a warning and held for review; nothing changes.",
+  "input": {
+    "text": "text\n::context_end\n::note x"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "context_end",
+        "canonical": "context_end",
+        "category": "structure",
+        "prompt": "",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 1
+        },
+        "confidence": 0.7,
+        "status": "review",
+        "reasons": [
+          "unbalanced_end"
+        ],
+        "hash": "7db240389fab9125f69af3c9d372927d9cb4a6c28d40005d6c1140e2bc3eb92b"
+      },
+      {
+        "id": "d2",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "x",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 1
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 2
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "cf8f97950fc9d2ab78a5da2df8f335966008b7dc0e728ac23c2676ffe2bd288f"
+      }
+    ],
+    "segments": [],
+    "diagnostics": [
+      {
+        "severity": "warning",
+        "code": "unbalanced_end",
+        "message": "context_end with no open context segment",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 1
+        },
+        "command": "context_end"
+      }
+    ]
+  }
+}

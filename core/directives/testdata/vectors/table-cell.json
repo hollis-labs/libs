@@ -1,0 +1,69 @@
+{
+  "description": "A directive in a table cell scores lower; the prompt ends at the cell.",
+  "input": {
+    "text": "| item | note |\n| ::note cell text | other |\n|  ::idea  |"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "cell text",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 3
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 1
+          }
+        },
+        "confidence": 0.65,
+        "status": "review",
+        "reasons": [
+          "in_table"
+        ],
+        "hash": "bff20381b02a10ce90fe57dfe5ad29caa3210a4696e53e512539221b05772f97"
+      },
+      {
+        "id": "d2",
+        "command": "idea",
+        "canonical": "idea",
+        "category": "action",
+        "prompt": "",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 4
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 2
+          }
+        },
+        "confidence": 0.65,
+        "status": "review",
+        "reasons": [
+          "in_table"
+        ],
+        "hash": "ad8a9753921ce958e8b609188082e2bcf479943f7d081c416b40cac764d24392"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

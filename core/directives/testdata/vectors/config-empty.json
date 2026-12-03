@@ -1,0 +1,68 @@
+{
+  "description": "A config with no pairs is held for review and not applied.",
+  "input": {
+    "text": "::config\n::note x"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "config",
+        "canonical": "config",
+        "category": "config",
+        "prompt": "",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "confidence": 0.7,
+        "status": "review",
+        "reasons": [
+          "empty_config"
+        ],
+        "hash": "cedaf24f588d2e9888bd98dc70d7c287da3128124666ef605e718b76dfb734d5"
+      },
+      {
+        "id": "d2",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "x",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 1
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 1
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "923072b5cae43b4a12491e591552b5d1cc7571d4b14be6900c7ed4ecff9dfe6a"
+      }
+    ],
+    "segments": [],
+    "diagnostics": [
+      {
+        "severity": "info",
+        "code": "config_not_applied",
+        "message": "config directive held for review; its settings are not applied",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "command": "config"
+      }
+    ]
+  }
+}

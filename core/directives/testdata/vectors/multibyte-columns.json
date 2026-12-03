@@ -1,0 +1,47 @@
+{
+  "description": "Columns count code points.",
+  "input": {
+    "text": "- ::todo résumé\n| ::note naïve |"
+  },
+  "options": {
+    "allow_list_items": true,
+    "allow_tables": true
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "todo",
+        "canonical": "todo",
+        "category": "action",
+        "prompt": "résumé",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 3
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "fd85d60c65a389d46b5ab7ebd5e786bd32d331fbe22a600a993a343d32720c43"
+      },
+      {
+        "id": "d2",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "naïve",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 3
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "53d7412fc723086c522caf45b60a99b9355c384098a330253f25dff060e07838"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

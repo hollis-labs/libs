@@ -1,0 +1,238 @@
+{
+  "description": "Config cascades: document level, then topic, then context; inner keys win.",
+  "input": {
+    "text": "::config voice=casual audience=team\n::topic Launch\n::config voice=formal\n::context_start Press\n::config audience=public\nPress text.\n::draft #press release\n::context_end\n::note after press"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "config",
+        "canonical": "config",
+        "category": "config",
+        "args": {
+          "audience": "team",
+          "voice": "casual"
+        },
+        "prompt": "",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "dbaaef6e9480de3dfbbfc26baf2067b9c9bc0d924c8a554c7cc2fe3ccc4b0ce4"
+      },
+      {
+        "id": "d2",
+        "command": "topic",
+        "canonical": "topic",
+        "category": "structure",
+        "prompt": "Launch",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 1
+        },
+        "segment_id": "s2",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "add3743cd8104ad4cf38d54f9d159f150544f725c0cdb8c62d91bd381941b9d2"
+      },
+      {
+        "id": "d3",
+        "command": "config",
+        "canonical": "config",
+        "category": "config",
+        "args": {
+          "voice": "formal"
+        },
+        "prompt": "",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 1
+        },
+        "segment_id": "s2",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "c4eeb2e238bf18d2ef92b64b0219f66aa094156649447c9cc0f15614b35af45b"
+      },
+      {
+        "id": "d4",
+        "command": "context_start",
+        "canonical": "context_start",
+        "category": "structure",
+        "prompt": "Press",
+        "position": {
+          "unit": "line",
+          "line": 4,
+          "col": 1
+        },
+        "segment_id": "s3",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "8fa2e7f63ba5cb453e9613d8682fa8767f944021bb56c9958cf16963e453490e"
+      },
+      {
+        "id": "d5",
+        "command": "config",
+        "canonical": "config",
+        "category": "config",
+        "args": {
+          "audience": "public"
+        },
+        "prompt": "",
+        "position": {
+          "unit": "line",
+          "line": 5,
+          "col": 1
+        },
+        "segment_id": "s3",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "364c159d31b607205735e7a4279f9be3a22662a6bba9ad2126e1d61e89b933f2"
+      },
+      {
+        "id": "d6",
+        "command": "draft",
+        "canonical": "draft",
+        "category": "action",
+        "prompt": "#press release",
+        "tags": [
+          "#press"
+        ],
+        "position": {
+          "unit": "line",
+          "line": 7,
+          "col": 1
+        },
+        "segment_id": "s3",
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 4
+          },
+          "end": {
+            "unit": "line",
+            "line": 6
+          }
+        },
+        "config": {
+          "audience": "public",
+          "voice": "formal"
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "daaf00dae09ffc84ef37cdce7d218edf20d58a42867bc8c9e3683fe81a9d87eb"
+      },
+      {
+        "id": "d7",
+        "command": "context_end",
+        "canonical": "context_end",
+        "category": "structure",
+        "prompt": "",
+        "position": {
+          "unit": "line",
+          "line": 8,
+          "col": 1
+        },
+        "segment_id": "s3",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "7db240389fab9125f69af3c9d372927d9cb4a6c28d40005d6c1140e2bc3eb92b"
+      },
+      {
+        "id": "d8",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "after press",
+        "position": {
+          "unit": "line",
+          "line": 9,
+          "col": 1
+        },
+        "segment_id": "s2",
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 2
+          },
+          "end": {
+            "unit": "line",
+            "line": 8
+          }
+        },
+        "config": {
+          "audience": "team",
+          "voice": "formal"
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "a19e1752bb883ef905952b52d8d3cf0311f7c375053d289e642ff05274144f9f"
+      }
+    ],
+    "segments": [
+      {
+        "id": "s1",
+        "kind": "implicit",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 9
+          }
+        },
+        "config": {
+          "audience": "team",
+          "voice": "casual"
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "topic",
+        "title": "Launch",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 2
+          },
+          "end": {
+            "unit": "line",
+            "line": 9
+          }
+        },
+        "config": {
+          "voice": "formal"
+        }
+      },
+      {
+        "id": "s3",
+        "kind": "context",
+        "title": "Press",
+        "parent_id": "s2",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 4
+          },
+          "end": {
+            "unit": "line",
+            "line": 8
+          }
+        },
+        "config": {
+          "audience": "public"
+        }
+      }
+    ],
+    "diagnostics": []
+  }
+}

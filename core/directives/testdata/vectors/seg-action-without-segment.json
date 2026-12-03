@@ -1,0 +1,38 @@
+{
+  "description": "An action with no segment open scopes everything before it.",
+  "input": {
+    "text": "We talked about the release checklist.\nIt still misses the rollback step.\n::note remember the rollback step"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "remember the rollback step",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 1
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 2
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "5ba0773f100ad9a038aa6e49c69001f2815cff7742d399b05cfdcd5360de3469"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

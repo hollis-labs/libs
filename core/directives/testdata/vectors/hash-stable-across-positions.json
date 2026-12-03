@@ -1,0 +1,128 @@
+{
+  "description": "The same directive over the same scope text hashes the same wherever it is.",
+  "input": {
+    "text": "::topic Same\nbody\n::note same\n::topic Same\nbody\n::note same"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "topic",
+        "canonical": "topic",
+        "category": "structure",
+        "prompt": "Same",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "3a62b64139a268b8a6739d7fa4bc6462367dc2a314614e9f538c80f8a44d96a5"
+      },
+      {
+        "id": "d2",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "same",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 2
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "8f46208c9bc669a4df26cc87c442f18ddad6599c3657f04f2bb6a996f1a7b352"
+      },
+      {
+        "id": "d3",
+        "command": "topic",
+        "canonical": "topic",
+        "category": "structure",
+        "prompt": "Same",
+        "position": {
+          "unit": "line",
+          "line": 4,
+          "col": 1
+        },
+        "segment_id": "s2",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "3a62b64139a268b8a6739d7fa4bc6462367dc2a314614e9f538c80f8a44d96a5"
+      },
+      {
+        "id": "d4",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "same",
+        "position": {
+          "unit": "line",
+          "line": 6,
+          "col": 1
+        },
+        "segment_id": "s2",
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 4
+          },
+          "end": {
+            "unit": "line",
+            "line": 5
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "8f46208c9bc669a4df26cc87c442f18ddad6599c3657f04f2bb6a996f1a7b352"
+      }
+    ],
+    "segments": [
+      {
+        "id": "s1",
+        "kind": "topic",
+        "title": "Same",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 3
+          }
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "topic",
+        "title": "Same",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 4
+          },
+          "end": {
+            "unit": "line",
+            "line": 6
+          }
+        }
+      }
+    ],
+    "diagnostics": []
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "description": "allow_tables removes the table deduction.",
+  "input": {
+    "text": "| ::note cell text | other |"
+  },
+  "options": {
+    "allow_tables": true
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "cell text",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 3
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "d662c9e379bb085ef207e0203faa3063228a745c7a743bc69344cfa34f909813"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

@@ -1,0 +1,110 @@
+{
+  "description": "A context opened in one turn and closed in another.",
+  "input": {
+    "turns": [
+      {
+        "id": "u1",
+        "role": "user",
+        "text": "::context_start Trip"
+      },
+      {
+        "id": "a1",
+        "role": "assistant",
+        "text": "Book the train."
+      },
+      {
+        "id": "u2",
+        "role": "user",
+        "text": "::todo book train\n::context_end"
+      }
+    ]
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "context_start",
+        "canonical": "context_start",
+        "category": "structure",
+        "prompt": "Trip",
+        "position": {
+          "unit": "turn",
+          "turn_id": "u1",
+          "line": 1,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "8f27c50c73d8336f0d115efb71679b4a554438c9a516a3d4311be6f6977803d3"
+      },
+      {
+        "id": "d2",
+        "command": "todo",
+        "canonical": "todo",
+        "category": "action",
+        "prompt": "book train",
+        "position": {
+          "unit": "turn",
+          "turn_id": "u2",
+          "line": 1,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "scope": {
+          "start": {
+            "unit": "turn",
+            "turn_id": "u1",
+            "line": 1
+          },
+          "end": {
+            "unit": "turn",
+            "turn_id": "a1",
+            "line": 1
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "816ff5a2e9a7ef650e8f43ef29f8d4d22f6a59cc07fa77a395c9ec9431623245"
+      },
+      {
+        "id": "d3",
+        "command": "context_end",
+        "canonical": "context_end",
+        "category": "structure",
+        "prompt": "",
+        "position": {
+          "unit": "turn",
+          "turn_id": "u2",
+          "line": 2,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "7db240389fab9125f69af3c9d372927d9cb4a6c28d40005d6c1140e2bc3eb92b"
+      }
+    ],
+    "segments": [
+      {
+        "id": "s1",
+        "kind": "context",
+        "title": "Trip",
+        "span": {
+          "start": {
+            "unit": "turn",
+            "turn_id": "u1",
+            "line": 1
+          },
+          "end": {
+            "unit": "turn",
+            "turn_id": "u2",
+            "line": 2
+          }
+        }
+      }
+    ],
+    "diagnostics": []
+  }
+}

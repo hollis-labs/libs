@@ -1,0 +1,71 @@
+{
+  "description": "An invalid registry is reported; usable entries still work (first claim wins).",
+  "input": {
+    "text": "::note x\n::dup y"
+  },
+  "options": {
+    "registry": {
+      "version": 1,
+      "commands": [
+        {
+          "name": "note",
+          "category": "action"
+        },
+        {
+          "name": "dup",
+          "category": "action",
+          "aliases": [
+            "note"
+          ]
+        }
+      ]
+    }
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "x",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "d8511b4a2a0f3afe8243619ca50cddfc2bf6228a887ba69b0c6d0ec40ecdf9f8"
+      },
+      {
+        "id": "d2",
+        "command": "dup",
+        "canonical": "dup",
+        "category": "action",
+        "prompt": "y",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 1
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "d503a820aeb8e7f36e2f40f7e377e324167205273f65732a51c5f1e8d683c2d5"
+      }
+    ],
+    "segments": [],
+    "diagnostics": [
+      {
+        "severity": "warning",
+        "code": "invalid_registry",
+        "message": "registry: \"note\" is claimed by both \"note\" and \"dup\"",
+        "position": {
+          "unit": "line",
+          "line": 1
+        }
+      }
+    ]
+  }
+}

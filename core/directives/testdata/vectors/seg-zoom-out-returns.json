@@ -1,0 +1,135 @@
+{
+  "description": "After zoom_out, an action scopes from the enclosing context's start again.",
+  "input": {
+    "text": "::context_start Billing\nInvoices are monthly.\n::zoom proration\nProrate by day.\n::zoom_out\n::note billing reviewed\n::context_end"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "context_start",
+        "canonical": "context_start",
+        "category": "structure",
+        "prompt": "Billing",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "393ec76266174f9653c6daaa282eea73633ecff48909ae46214eab4c249cc6e3"
+      },
+      {
+        "id": "d2",
+        "command": "zoom",
+        "canonical": "zoom",
+        "category": "structure",
+        "prompt": "proration",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 1
+        },
+        "segment_id": "s2",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "cc59918edff2519e3178e49facfe350c2b0ad07874036674b3a3fc7adebea3d3"
+      },
+      {
+        "id": "d3",
+        "command": "zoom_out",
+        "canonical": "zoom_out",
+        "category": "structure",
+        "prompt": "",
+        "position": {
+          "unit": "line",
+          "line": 5,
+          "col": 1
+        },
+        "segment_id": "s2",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "ad3fa0057d6e1a8d64f232c16491b905ba395bf1ea680fa7884425ba52c2d7b3"
+      },
+      {
+        "id": "d4",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "billing reviewed",
+        "position": {
+          "unit": "line",
+          "line": 6,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 5
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "d317b48df964d6c4976a8865f5da9af7b504f7325effa07c2d00922f151accc3"
+      },
+      {
+        "id": "d5",
+        "command": "context_end",
+        "canonical": "context_end",
+        "category": "structure",
+        "prompt": "",
+        "position": {
+          "unit": "line",
+          "line": 7,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "7db240389fab9125f69af3c9d372927d9cb4a6c28d40005d6c1140e2bc3eb92b"
+      }
+    ],
+    "segments": [
+      {
+        "id": "s1",
+        "kind": "context",
+        "title": "Billing",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 7
+          }
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "zoom",
+        "title": "proration",
+        "parent_id": "s1",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 3
+          },
+          "end": {
+            "unit": "line",
+            "line": 5
+          }
+        }
+      }
+    ],
+    "diagnostics": []
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "description": "An action on the first line has no scope.",
+  "input": {
+    "text": "::note nothing before me"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "nothing before me",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "18ecf4cc331f7faf22f3c5c5355df7450c2ef226eaad2ad6ea132df9369d656b"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}
