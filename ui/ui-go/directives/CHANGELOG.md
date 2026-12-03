@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Deprecated
+
+- The whole package. Use `github.com/hollis-labs/libs/core/directives`.
+  It adds segments, scope resolution, confidence buckets, a command
+  registry and shared test vectors. Its output contract is
+  `core/contracts/directive`. This package is kept for existing callers and
+  gets no new features. The new parser's hash covers args and its scope
+  rules differ, so hashes stored from this package do not match it.
+
 ## v0.1.0 — 2026-05-10
 
 Initial public release.
