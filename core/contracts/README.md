@@ -16,6 +16,7 @@ hold no storage and no service.
 | `document` | The `document` kind, version 2 (body embedded; version 1 still exported), with a `supersedes` edge to a document. |
 | `attachment` | The `attachment` kind, version 1: a blob reference, with an `attached_to` edge to any kind. |
 | `inbox` | The `inbox-item` kind, version 1: review status, with a `subject` edge to any kind. |
+| `directive` | The directives/1 contract (not a kind): a directive parse result (directives, segments, diagnostics) and the command registry, as Go types and one JSON Schema document with a definition per part. |
 
 ## Kinds
 

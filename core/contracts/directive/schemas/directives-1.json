@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "directives, version 1",
+  "description": "The directives/1 contract. The document itself validates a parse result; each definition under $defs validates one part (result, directive, segment, diagnostic, registry, ...).",
+  "$ref": "#/$defs/result",
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]*$",
+      "maxLength": 64
+    },
+    "category": { "enum": ["structure", "action", "config", "meta"] },
+    "string_map": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": { "type": "string" }
+    },
+    "position": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unit", "line"],
+      "properties": {
+        "unit": { "enum": ["line", "turn"] },
+        "turn_id": { "type": "string", "minLength": 1 },
+        "line": { "type": "integer", "minimum": 1 },
+        "col": { "type": "integer", "minimum": 1 }
+      },
+      "if": { "properties": { "unit": { "const": "turn" } } },
+      "then": { "required": ["turn_id"] },
+      "else": { "not": { "required": ["turn_id"] } }
+    },
+    "span": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end"],
+      "properties": {
+        "start": { "$ref": "#/$defs/position" },
+        "end": { "$ref": "#/$defs/position" }
+      }
+    },
+    "directive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "command", "canonical", "category", "prompt", "position", "confidence", "status", "hash"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^d[1-9][0-9]*$" },
+        "command": { "$ref": "#/$defs/name" },
+        "canonical": { "$ref": "#/$defs/name" },
+        "category": { "$ref": "#/$defs/category" },
+        "maps_to": { "type": "string", "minLength": 1 },
+        "args": { "$ref": "#/$defs/string_map" },
+        "prompt": { "type": "string" },
+        "tags": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[#+][A-Za-z][A-Za-z0-9_/-]*$" }
+        },
+        "position": { "$ref": "#/$defs/position" },
+        "segment_id": { "type": "string", "pattern": "^s[1-9][0-9]*$" },
+        "scope": { "$ref": "#/$defs/span" },
+        "config": { "$ref": "#/$defs/string_map" },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "status": { "enum": ["accepted", "review"] },
+        "reasons": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[a-z_]+(:.+)?$" }
+        },
+        "hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "segment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "span"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^s[1-9][0-9]*$" },
+        "kind": { "enum": ["topic", "context", "zoom", "implicit"] },
+        "title": { "type": "string", "minLength": 1 },
+        "parent_id": { "type": "string", "pattern": "^s[1-9][0-9]*$" },
+        "span": { "$ref": "#/$defs/span" },
+        "config": { "$ref": "#/$defs/string_map" }
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["severity", "code", "message", "position"],
+      "properties": {
+        "severity": { "enum": ["warning", "info"] },
+        "code": { "type": "string", "pattern": "^[a-z_]+$" },
+        "message": { "type": "string", "minLength": 1 },
+        "position": { "$ref": "#/$defs/position" },
+        "command": { "$ref": "#/$defs/name" },
+        "segment_id": { "type": "string", "pattern": "^s[1-9][0-9]*$" },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "reasons": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[a-z_]+(:.+)?$" }
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "directives", "segments", "diagnostics"],
+      "properties": {
+        "version": { "const": "directives/1" },
+        "directives": { "type": "array", "items": { "$ref": "#/$defs/directive" } },
+        "segments": { "type": "array", "items": { "$ref": "#/$defs/segment" } },
+        "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/diagnostic" } }
+      }
+    },
+    "arg": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "$ref": "#/$defs/name" },
+        "type": { "enum": ["string", "int", "number", "bool"] },
+        "required": { "type": "boolean" },
+        "enum": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } },
+        "description": { "type": "string" }
+      }
+    },
+    "arg_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "keys": { "type": "array", "items": { "$ref": "#/$defs/arg" } },
+        "open": { "type": "boolean" }
+      }
+    },
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "category"],
+      "properties": {
+        "name": { "$ref": "#/$defs/name" },
+        "aliases": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/name" } },
+        "category": { "$ref": "#/$defs/category" },
+        "structure": { "enum": ["topic", "context_start", "context_end", "zoom", "zoom_out"] },
+        "args": { "$ref": "#/$defs/arg_schema" },
+        "description": { "type": "string" },
+        "maps_to": { "type": "string", "minLength": 1 },
+        "disabled": { "type": "boolean" }
+      },
+      "if": { "properties": { "category": { "const": "structure" } } },
+      "then": { "required": ["structure"] },
+      "else": { "not": { "required": ["structure"] } }
+    },
+    "registry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "commands"],
+      "properties": {
+        "version": { "const": 1 },
+        "commands": { "type": "array", "items": { "$ref": "#/$defs/command" } }
+      }
+    }
+  }
+}
