@@ -4,6 +4,8 @@ This module is versioned independently with `core/directives/vX.Y.Z` tags.
 
 ## Unreleased
 
+## v0.1.0 — 2026-12-03
+
 ### Added
 
 - `Parse(Input, Options) Result`: the directives/1 parser. The input is
