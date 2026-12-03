@@ -4,6 +4,8 @@ This module is versioned independently with `core/contracts/vX.Y.Z` tags.
 
 ## Unreleased
 
+## v0.4.0 — 2026-12-03
+
 ### Added
 
 - `directive`: the directives/1 contract. It defines the Go types and an
