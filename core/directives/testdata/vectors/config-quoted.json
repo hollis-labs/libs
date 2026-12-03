@@ -1,0 +1,81 @@
+{
+  "description": "Config values may be quoted.",
+  "input": {
+    "text": "::config title=\"Weekly sync\" tz=UTC\nbody\n::note x"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "config",
+        "canonical": "config",
+        "category": "config",
+        "args": {
+          "title": "Weekly sync",
+          "tz": "UTC"
+        },
+        "prompt": "",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "291e024092b364e1776c83a5198253ee853d80384244b01dee24557fcf6d317c"
+      },
+      {
+        "id": "d2",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "x",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 1
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 2
+          }
+        },
+        "config": {
+          "title": "Weekly sync",
+          "tz": "UTC"
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "93dd53504c9b1cc3e96253d08a27a44487308fd285c2337b2427d94390c1fdd0"
+      }
+    ],
+    "segments": [
+      {
+        "id": "s1",
+        "kind": "implicit",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 3
+          }
+        },
+        "config": {
+          "title": "Weekly sync",
+          "tz": "UTC"
+        }
+      }
+    ],
+    "diagnostics": []
+  }
+}

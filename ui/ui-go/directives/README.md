@@ -1,5 +1,13 @@
 # go-directives
 
+> **Deprecated.** Use [`core/directives`](../../../core/directives)
+> (`github.com/hollis-labs/libs/core/directives`) instead. It replaces this
+> package with segments (topic, context, zoom), scope resolution, confidence
+> buckets, a command registry and shared test vectors. Its output contract
+> is `core/contracts/directive`. This package stays for existing callers
+> and receives no new features. Its hash and output differ from the new
+> parser's, so stored hashes do not carry over.
+
 [![Go Reference](https://pkg.go.dev/badge/github.com/hollis-labs/libs/ui/ui-go/directives.svg)](https://pkg.go.dev/github.com/hollis-labs/libs/ui/ui-go/directives)
 
 A pure-Go parser for **chat directives** — inline `::` commands embedded in

@@ -1,0 +1,87 @@
+{
+  "description": "Typed args: int, number and bool.",
+  "input": {
+    "text": "::rate stars=5 weight=0.5 public=true good\n::rate stars=five weight=x public=yes bad"
+  },
+  "options": {
+    "registry_overrides": [
+      {
+        "version": 1,
+        "commands": [
+          {
+            "name": "rate",
+            "category": "action",
+            "args": {
+              "keys": [
+                {
+                  "name": "stars",
+                  "type": "int"
+                },
+                {
+                  "name": "weight",
+                  "type": "number"
+                },
+                {
+                  "name": "public",
+                  "type": "bool"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "rate",
+        "canonical": "rate",
+        "category": "action",
+        "args": {
+          "public": "true",
+          "stars": "5",
+          "weight": "0.5"
+        },
+        "prompt": "good",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "4f838f01b1a957007f952dc4bc256622d7e7195b0a0dd2b103b593e3641e8f51"
+      },
+      {
+        "id": "d2",
+        "command": "rate",
+        "canonical": "rate",
+        "category": "action",
+        "args": {
+          "public": "yes",
+          "stars": "five",
+          "weight": "x"
+        },
+        "prompt": "bad",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 1
+        },
+        "confidence": 0.7,
+        "status": "review",
+        "reasons": [
+          "invalid_arg:stars",
+          "invalid_arg:weight",
+          "invalid_arg:public"
+        ],
+        "hash": "cb6d6a254bce5d3d4ea74063d3c03738c14961efa1cecf908209518cd39bd8b3"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

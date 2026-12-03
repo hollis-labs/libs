@@ -1,0 +1,38 @@
+{
+  "description": "Lines inside a backtick fence are not directives.",
+  "input": {
+    "text": "```\n::note in code\n```\n::note outside"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "outside",
+        "position": {
+          "unit": "line",
+          "line": 4,
+          "col": 1
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 3
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "77847765e40295bc1a57d21731ae11d21b62fb32f7cea0a0d1b9eeb5e332c557"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

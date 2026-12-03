@@ -12,6 +12,8 @@
 //   - document: the document kind.
 //   - attachment: the attachment kind, a reference to a stored blob.
 //   - inbox: the inbox-item kind, something waiting for review.
+//   - directive: the directives/1 contract, a directive parse result and
+//     the command registry (a wire contract, not a kind).
 //
 // The specs hold no storage and no service. App-private types stay with the
 // app.

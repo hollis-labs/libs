@@ -1,0 +1,71 @@
+{
+  "description": "new-topic is an alias of topic.",
+  "input": {
+    "text": "::new-topic Garden\nTomatoes need more sun.\n::idea Move the beds south"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "new-topic",
+        "canonical": "topic",
+        "category": "structure",
+        "prompt": "Garden",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "5d4fdf4a8ccc0e5510f292f7f146dffe5b31df89e133ad21e892725b9d93adcf"
+      },
+      {
+        "id": "d2",
+        "command": "idea",
+        "canonical": "idea",
+        "category": "action",
+        "prompt": "Move the beds south",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 2
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "8b3629eb48a2cff92dbcfdf1d4da28f3661eb6aa3239adf64a7dbca1b67d55ce"
+      }
+    ],
+    "segments": [
+      {
+        "id": "s1",
+        "kind": "topic",
+        "title": "Garden",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 3
+          }
+        }
+      }
+    ],
+    "diagnostics": []
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "description": "A context left open runs to the end of the input, with a warning.",
+  "input": {
+    "text": "::context_start Never closed\ntext\n::note inside"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "context_start",
+        "canonical": "context_start",
+        "category": "structure",
+        "prompt": "Never closed",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "a9416bbe375c51633943d0c929009bfc6b0ac06e2ef3f94c1b8e4a674055f49b"
+      },
+      {
+        "id": "d2",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "inside",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 2
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "260f3a3912f06f39af559d1be00f78b1f4828765d877e136b9aacb53c0924dd5"
+      }
+    ],
+    "segments": [
+      {
+        "id": "s1",
+        "kind": "context",
+        "title": "Never closed",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 3
+          }
+        }
+      }
+    ],
+    "diagnostics": [
+      {
+        "severity": "warning",
+        "code": "unclosed_segment",
+        "message": "context segment s1 is never closed; it runs to the end of the input",
+        "position": {
+          "unit": "line",
+          "line": 1
+        },
+        "segment_id": "s1"
+      }
+    ]
+  }
+}

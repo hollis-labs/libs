@@ -1,0 +1,71 @@
+{
+  "description": "CRLF line endings read like LF.",
+  "input": {
+    "text": "::topic Win\r\nline\r\n::note x\r\n"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "topic",
+        "canonical": "topic",
+        "category": "structure",
+        "prompt": "Win",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "e7369e9c4b34f10bcd5e237190630a81eaeb245a406333342df7b2ad2437f282"
+      },
+      {
+        "id": "d2",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "x",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 2
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "ce8b12529d97d700a6af0eeb22066dec76b250aa3795943837830de537615d5e"
+      }
+    ],
+    "segments": [
+      {
+        "id": "s1",
+        "kind": "topic",
+        "title": "Win",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 4
+          }
+        }
+      }
+    ],
+    "diagnostics": []
+  }
+}

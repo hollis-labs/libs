@@ -1,0 +1,64 @@
+{
+  "description": "Lower thresholds accept an unknown command and keep a list item for review.",
+  "input": {
+    "text": "text\n::blog-draft post\n- ::foo bar"
+  },
+  "options": {
+    "accept": 0.6,
+    "review": 0.4
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "blog-draft",
+        "canonical": "blog-draft",
+        "category": "action",
+        "prompt": "post",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 1
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 1
+          }
+        },
+        "confidence": 0.7,
+        "status": "accepted",
+        "reasons": [
+          "unknown_command"
+        ],
+        "hash": "b457d0b39f1d9f8698a8d922caec4d54f66eb61734e040ed2bba92f1e067de1e"
+      },
+      {
+        "id": "d2",
+        "command": "foo",
+        "canonical": "foo",
+        "category": "action",
+        "prompt": "bar",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 3
+        },
+        "confidence": 0.45,
+        "status": "review",
+        "reasons": [
+          "unknown_command",
+          "in_list_item"
+        ],
+        "hash": "2f4b0630ffecf7b0905b8df17ed3a73e5cef01aff4cb7a34c5e5f3fa50f54349"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

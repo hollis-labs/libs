@@ -1,0 +1,161 @@
+{
+  "description": "A topic closes open contexts and zooms, with a warning for each.",
+  "input": {
+    "text": "::topic A\n::context_start Frame\n::zoom detail\ntext\n::topic B\ntext b"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "topic",
+        "canonical": "topic",
+        "category": "structure",
+        "prompt": "A",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "1a67db297654f90cbe8d3402decb7d38cff137f9d572ce5aa00b414a96053ade"
+      },
+      {
+        "id": "d2",
+        "command": "context_start",
+        "canonical": "context_start",
+        "category": "structure",
+        "prompt": "Frame",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 1
+        },
+        "segment_id": "s2",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "a6113947fcb7781048776623db6c8ea732b8a69db2ad640617f363e4d128773e"
+      },
+      {
+        "id": "d3",
+        "command": "zoom",
+        "canonical": "zoom",
+        "category": "structure",
+        "prompt": "detail",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 1
+        },
+        "segment_id": "s3",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "6873eb717e7511e03f348421862066b4bcbef32f2a5ac1b24389a636766ace09"
+      },
+      {
+        "id": "d4",
+        "command": "topic",
+        "canonical": "topic",
+        "category": "structure",
+        "prompt": "B",
+        "position": {
+          "unit": "line",
+          "line": 5,
+          "col": 1
+        },
+        "segment_id": "s4",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "5f5658515b43236aa7b7ace342fa94df1a1641f254d37ea119c8816084a61338"
+      }
+    ],
+    "segments": [
+      {
+        "id": "s1",
+        "kind": "topic",
+        "title": "A",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 4
+          }
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "context",
+        "title": "Frame",
+        "parent_id": "s1",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 2
+          },
+          "end": {
+            "unit": "line",
+            "line": 4
+          }
+        }
+      },
+      {
+        "id": "s3",
+        "kind": "zoom",
+        "title": "detail",
+        "parent_id": "s2",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 3
+          },
+          "end": {
+            "unit": "line",
+            "line": 4
+          }
+        }
+      },
+      {
+        "id": "s4",
+        "kind": "topic",
+        "title": "B",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 5
+          },
+          "end": {
+            "unit": "line",
+            "line": 6
+          }
+        }
+      }
+    ],
+    "diagnostics": [
+      {
+        "severity": "warning",
+        "code": "implicitly_closed",
+        "message": "zoom segment s3 was still open; closed here",
+        "position": {
+          "unit": "line",
+          "line": 5
+        },
+        "segment_id": "s3"
+      },
+      {
+        "severity": "warning",
+        "code": "implicitly_closed",
+        "message": "context segment s2 was still open; closed here",
+        "position": {
+          "unit": "line",
+          "line": 5
+        },
+        "segment_id": "s2"
+      }
+    ]
+  }
+}

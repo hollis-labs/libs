@@ -1,0 +1,104 @@
+{
+  "description": "context_end closes a zoom still open inside it, with a warning.",
+  "input": {
+    "text": "::context_start Frame\n::zoom detail\nzoomed text\n::context_end\nafter"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "context_start",
+        "canonical": "context_start",
+        "category": "structure",
+        "prompt": "Frame",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "a6113947fcb7781048776623db6c8ea732b8a69db2ad640617f363e4d128773e"
+      },
+      {
+        "id": "d2",
+        "command": "zoom",
+        "canonical": "zoom",
+        "category": "structure",
+        "prompt": "detail",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 1
+        },
+        "segment_id": "s2",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "6873eb717e7511e03f348421862066b4bcbef32f2a5ac1b24389a636766ace09"
+      },
+      {
+        "id": "d3",
+        "command": "context_end",
+        "canonical": "context_end",
+        "category": "structure",
+        "prompt": "",
+        "position": {
+          "unit": "line",
+          "line": 4,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "7db240389fab9125f69af3c9d372927d9cb4a6c28d40005d6c1140e2bc3eb92b"
+      }
+    ],
+    "segments": [
+      {
+        "id": "s1",
+        "kind": "context",
+        "title": "Frame",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 4
+          }
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "zoom",
+        "title": "detail",
+        "parent_id": "s1",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 2
+          },
+          "end": {
+            "unit": "line",
+            "line": 4
+          }
+        }
+      }
+    ],
+    "diagnostics": [
+      {
+        "severity": "warning",
+        "code": "implicitly_closed",
+        "message": "zoom segment s2 was still open; closed here",
+        "position": {
+          "unit": "line",
+          "line": 4
+        },
+        "segment_id": "s2"
+      }
+    ]
+  }
+}

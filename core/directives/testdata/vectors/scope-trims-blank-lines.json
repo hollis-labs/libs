@@ -1,0 +1,38 @@
+{
+  "description": "Blank lines at either end of a scope are left out.",
+  "input": {
+    "text": "\n\nReal content.\n\n\n::note trimmed"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "trimmed",
+        "position": {
+          "unit": "line",
+          "line": 6,
+          "col": 1
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 3
+          },
+          "end": {
+            "unit": "line",
+            "line": 3
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "6d93c916b1a9164c751c161261cff09d6985cb9c0649d5ae46ed58b22ad94d0d"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

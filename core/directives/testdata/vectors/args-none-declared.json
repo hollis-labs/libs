@@ -1,0 +1,28 @@
+{
+  "description": "A known command without an arg schema takes no args.",
+  "input": {
+    "text": "::note x=5 is the answer"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "x=5 is the answer",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "913ba7d8ba3ce49310f245e0501bca28951327812f8ed1f866c4ef768c2e7381"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

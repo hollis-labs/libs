@@ -1,0 +1,112 @@
+{
+  "description": "context_start/context_end frame the action inside; after the frame closes, the next action scopes from the frame's end.",
+  "input": {
+    "text": "Intro chatter.\n::context_start Q3 planning\nShip search in July.\n::todo Draft the search plan\n::context_end\nUnrelated aside.\n::note aside noted"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "context_start",
+        "canonical": "context_start",
+        "category": "structure",
+        "prompt": "Q3 planning",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "3a2506c8264d581987446acc9b0032146d4be60fc795fa5a2906fe650c3430fb"
+      },
+      {
+        "id": "d2",
+        "command": "todo",
+        "canonical": "todo",
+        "category": "action",
+        "prompt": "Draft the search plan",
+        "position": {
+          "unit": "line",
+          "line": 4,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 2
+          },
+          "end": {
+            "unit": "line",
+            "line": 3
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "4d9fc24bdba46884a4df27ce101a75ca5c1bfbf0e796eff153658aad7eb7993d"
+      },
+      {
+        "id": "d3",
+        "command": "context_end",
+        "canonical": "context_end",
+        "category": "structure",
+        "prompt": "",
+        "position": {
+          "unit": "line",
+          "line": 5,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "7db240389fab9125f69af3c9d372927d9cb4a6c28d40005d6c1140e2bc3eb92b"
+      },
+      {
+        "id": "d4",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "aside noted",
+        "position": {
+          "unit": "line",
+          "line": 7,
+          "col": 1
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 6
+          },
+          "end": {
+            "unit": "line",
+            "line": 6
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "b642e95298d267b297a5e3ba3f7a130a956253d14aa62911d2084095e7a1271f"
+      }
+    ],
+    "segments": [
+      {
+        "id": "s1",
+        "kind": "context",
+        "title": "Q3 planning",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 2
+          },
+          "end": {
+            "unit": "line",
+            "line": 5
+          }
+        }
+      }
+    ],
+    "diagnostics": []
+  }
+}

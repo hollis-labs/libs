@@ -1,0 +1,63 @@
+{
+  "description": "Outside segments, an accepted action is a boundary: the next action scopes from after it.",
+  "input": {
+    "text": "First idea text.\n::idea first\nSecond idea text.\nMore of it.\n::idea second"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "idea",
+        "canonical": "idea",
+        "category": "action",
+        "prompt": "first",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 1
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 1
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "7882916b7f385dbbd5df3e7b7cfe5dfd09f44362f61aa5a3bb932e4f6422cf24"
+      },
+      {
+        "id": "d2",
+        "command": "idea",
+        "canonical": "idea",
+        "category": "action",
+        "prompt": "second",
+        "position": {
+          "unit": "line",
+          "line": 5,
+          "col": 1
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 3
+          },
+          "end": {
+            "unit": "line",
+            "line": 4
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "56242de15b72946b31872e06d49e8ebeaab175e80c2c4d821be2fa8ed0b5839f"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

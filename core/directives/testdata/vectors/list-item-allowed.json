@@ -1,0 +1,41 @@
+{
+  "description": "allow_list_items removes the list deduction.",
+  "input": {
+    "text": "Groceries\n- ::todo buy milk"
+  },
+  "options": {
+    "allow_list_items": true
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "todo",
+        "canonical": "todo",
+        "category": "action",
+        "prompt": "buy milk",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 3
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 1
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "7e0abfb9d707f4f598689755bec5c577b8f9106dd6d6dbfc8216991fed17e447"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

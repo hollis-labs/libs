@@ -16,4 +16,8 @@
 //
 // See the examples_test.go file in this package and the runnable program
 // under examples/parse for end-to-end usage.
+//
+// Deprecated: use github.com/hollis-labs/libs/core/directives, which
+// replaces this package. This package is kept for existing callers and gets
+// no new features.
 package directives

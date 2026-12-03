@@ -1,0 +1,28 @@
+{
+  "description": "An unclosed fence runs to the end of the unit.",
+  "input": {
+    "text": "::note before\n```go\n::note in code\nx := 1"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "before",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "b3dbf51399fe195fb850aa828a197f8a4052e6887b1e6ce17b9b9dbdd21db4f3"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

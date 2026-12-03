@@ -1,0 +1,76 @@
+{
+  "description": "An action right after context_end has no scope (the frame is a boundary).",
+  "input": {
+    "text": "::context_start Frame\ntext\n::context_end\n::note after the frame"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "context_start",
+        "canonical": "context_start",
+        "category": "structure",
+        "prompt": "Frame",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "a6113947fcb7781048776623db6c8ea732b8a69db2ad640617f363e4d128773e"
+      },
+      {
+        "id": "d2",
+        "command": "context_end",
+        "canonical": "context_end",
+        "category": "structure",
+        "prompt": "",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "7db240389fab9125f69af3c9d372927d9cb4a6c28d40005d6c1140e2bc3eb92b"
+      },
+      {
+        "id": "d3",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "after the frame",
+        "position": {
+          "unit": "line",
+          "line": 4,
+          "col": 1
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "fe7c6b5a21b9e89bd0e9ef6b59221c4b28616b17fe3d1a5ab05b2c4f076560af"
+      }
+    ],
+    "segments": [
+      {
+        "id": "s1",
+        "kind": "context",
+        "title": "Frame",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 3
+          }
+        }
+      }
+    ],
+    "diagnostics": []
+  }
+}

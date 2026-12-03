@@ -1,0 +1,41 @@
+{
+  "description": "An unknown command lands in review.",
+  "input": {
+    "text": "Sprint recap.\n::blog-draft Post about the sprint"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "blog-draft",
+        "canonical": "blog-draft",
+        "category": "action",
+        "prompt": "Post about the sprint",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 1
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 1
+          }
+        },
+        "confidence": 0.7,
+        "status": "review",
+        "reasons": [
+          "unknown_command"
+        ],
+        "hash": "ba3373c89ebb88bc663fa4122510b92bfd7cea039e7dbb49920b584718e2428f"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

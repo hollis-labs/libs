@@ -8,6 +8,11 @@ All notable changes to the `ui-go` module are documented here. The format follow
 
 ## [Unreleased]
 
+### Deprecated
+
+- `directives`: use `github.com/hollis-labs/libs/core/directives`, which
+  replaces it. It is kept for existing callers and gets no new features.
+
 ## v0.5.0 — 2026-11-18
 
 ### Added

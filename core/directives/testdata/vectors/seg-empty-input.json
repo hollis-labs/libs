@@ -1,0 +1,12 @@
+{
+  "description": "Empty text gives an empty result.",
+  "input": {
+    "text": ""
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [],
+    "segments": [],
+    "diagnostics": []
+  }
+}

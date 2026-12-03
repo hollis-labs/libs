@@ -1,0 +1,38 @@
+{
+  "description": "A leading \\:: escapes the line.",
+  "input": {
+    "text": "\\::note not a directive\n  \\::todo neither\n::note this one is"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "this one is",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 1
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 2
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "4b6b199f66bfae89313ceeffae78a755c5d57c93165851eadccf3a105e1420f0"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

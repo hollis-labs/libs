@@ -1,0 +1,49 @@
+{
+  "description": "Arg values may be double-quoted, with \\\" and \\\\ escapes.",
+  "input": {
+    "text": "::draft format=\"blog post\" Write it up\n::wiki page=\"Team \\\"Ops\\\" page\" add the runbook"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "draft",
+        "canonical": "draft",
+        "category": "action",
+        "args": {
+          "format": "blog post"
+        },
+        "prompt": "Write it up",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "5ddeb75555873b188e8751735badcbf97691885b78816bef9ee68596eb224f20"
+      },
+      {
+        "id": "d2",
+        "command": "wiki",
+        "canonical": "wiki",
+        "category": "action",
+        "args": {
+          "page": "Team \"Ops\" page"
+        },
+        "prompt": "add the runbook",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 1
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "a38135963d02ccdde1e52368b75fdaeed0065843df0910d439715cf831e142df"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "description": "An unknown command takes args only when the whole rest is key=value pairs.",
+  "input": {
+    "text": "::deploy env=prod region=eu\n::deploy env=prod now please"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "deploy",
+        "canonical": "deploy",
+        "category": "action",
+        "args": {
+          "env": "prod",
+          "region": "eu"
+        },
+        "prompt": "",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "confidence": 0.7,
+        "status": "review",
+        "reasons": [
+          "unknown_command"
+        ],
+        "hash": "cf3ff02c8f04d548a0054668069a2cb6ccffaa20e03868b0af47a7f8e05e660b"
+      },
+      {
+        "id": "d2",
+        "command": "deploy",
+        "canonical": "deploy",
+        "category": "action",
+        "prompt": "env=prod now please",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 1
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 1
+          }
+        },
+        "confidence": 0.7,
+        "status": "review",
+        "reasons": [
+          "unknown_command"
+        ],
+        "hash": "c48f113d9144ad29df627d9e175185c8d9cece69db9d4006f1c1257497bed7a4"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

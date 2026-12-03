@@ -1,0 +1,31 @@
+{
+  "description": "line_tags=false turns tag extraction off.",
+  "input": {
+    "text": "::draft #blog +writing This would make a good post"
+  },
+  "options": {
+    "line_tags": false
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "draft",
+        "canonical": "draft",
+        "category": "action",
+        "prompt": "#blog +writing This would make a good post",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "147cc628eed2adaf6c30d5e22d324e6dbd8ba134cec5905602d45542d4e394e9"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

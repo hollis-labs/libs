@@ -1,0 +1,50 @@
+{
+  "description": "Turns without an id are named #n.",
+  "input": {
+    "turns": [
+      {
+        "role": "user",
+        "text": "context"
+      },
+      {
+        "role": "user",
+        "text": "::note uses #2"
+      }
+    ]
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "uses #2",
+        "position": {
+          "unit": "turn",
+          "turn_id": "#2",
+          "line": 1,
+          "col": 1
+        },
+        "scope": {
+          "start": {
+            "unit": "turn",
+            "turn_id": "#1",
+            "line": 1
+          },
+          "end": {
+            "unit": "turn",
+            "turn_id": "#1",
+            "line": 1
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "86cd86e261b7aca05382f10cd615b63cd381f42774752233f853bed37fd313a5"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

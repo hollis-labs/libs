@@ -1,0 +1,68 @@
+{
+  "description": "A structure directive held for review does not change the segments.",
+  "input": {
+    "text": "- ::topic Not really\ntext\n::note x"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "topic",
+        "canonical": "topic",
+        "category": "structure",
+        "prompt": "Not really",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 3
+        },
+        "confidence": 0.75,
+        "status": "review",
+        "reasons": [
+          "in_list_item"
+        ],
+        "hash": "9c805bd64757675d8db7e1242a7d60b963fdb80460711e5655842589909b4135"
+      },
+      {
+        "id": "d2",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "x",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 1
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 2
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "6d92025e1e7fac39b3fda1dd68df78e50bb4034b4a4a78095e855b53bbc3c28d"
+      }
+    ],
+    "segments": [],
+    "diagnostics": [
+      {
+        "severity": "info",
+        "code": "structure_not_applied",
+        "message": "structure directive held for review; the segments do not change",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 3
+        },
+        "command": "topic"
+      }
+    ]
+  }
+}

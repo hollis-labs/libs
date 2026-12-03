@@ -1,0 +1,28 @@
+{
+  "description": "An unterminated quote is not an arg; it stays in the prompt.",
+  "input": {
+    "text": "::draft format=\"blog post Write it up"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "draft",
+        "canonical": "draft",
+        "category": "action",
+        "prompt": "format=\"blog post Write it up",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "2c8f252716f8218f6f9822643f9e9c1a691622bfc6f5a3ef79f2dadfe05b145c"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

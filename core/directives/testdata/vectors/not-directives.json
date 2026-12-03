@@ -1,0 +1,12 @@
+{
+  "description": "Only a line that starts with :: and a lowercase command is a candidate.",
+  "input": {
+    "text": "see the ::note syntax\nstd::vector<int> v;\n::Note uppercase\n::note: with colon\n::\n:: note\n::note(x)\n::1abc"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [],
+    "segments": [],
+    "diagnostics": []
+  }
+}

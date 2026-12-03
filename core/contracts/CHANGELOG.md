@@ -4,6 +4,18 @@ This module is versioned independently with `core/contracts/vX.Y.Z` tags.
 
 ## Unreleased
 
+### Added
+
+- `directive`: the directives/1 contract. It defines the Go types and an
+  embedded JSON Schema (draft 2020-12, `schemas/directives-1.json`) for a
+  directive parse `Result`, `Directive`, `Segment`, `Diagnostic`,
+  `Position`/`Span` and the command `Registry` (`Command`, `ArgSchema`,
+  `Arg`). It provides `ParseResult`, `ParseDirective`, `ParseSegment` and
+  `ParseRegistry` (schema validation, then a strict decode), `Validate`
+  methods, `ValidateJSON` for any single definition, and `Hash`, the
+  JCS SHA-256 definition hash of the schema. The parser is
+  `core/directives`.
+
 ## v0.3.0 — 2026-12-03
 
 ### Added

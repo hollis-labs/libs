@@ -1,0 +1,52 @@
+{
+  "description": "Fence state resets at each turn.",
+  "input": {
+    "turns": [
+      {
+        "id": "a",
+        "role": "assistant",
+        "text": "```\n::note inside an unclosed fence"
+      },
+      {
+        "id": "b",
+        "role": "user",
+        "text": "::note new turn, not code"
+      }
+    ]
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "new turn, not code",
+        "position": {
+          "unit": "turn",
+          "turn_id": "b",
+          "line": 1,
+          "col": 1
+        },
+        "scope": {
+          "start": {
+            "unit": "turn",
+            "turn_id": "a",
+            "line": 1
+          },
+          "end": {
+            "unit": "turn",
+            "turn_id": "a",
+            "line": 2
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "afd6252191beaefcbd2d9032aeb4b180b6d34102cfb6fd0c54395d47c1c36f6e"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

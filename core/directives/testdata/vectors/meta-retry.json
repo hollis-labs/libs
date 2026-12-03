@@ -1,0 +1,53 @@
+{
+  "description": "retry is a meta directive: no scope, the prompt names what to retry.",
+  "input": {
+    "text": "text\n::note x\n::retry d1"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "x",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 1
+        },
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 1
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "627d45e74a85ead6249613da808bf29bc6874f576c8c8dffca8dc850d5351421"
+      },
+      {
+        "id": "d2",
+        "command": "retry",
+        "canonical": "retry",
+        "category": "meta",
+        "prompt": "d1",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 1
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "5930ed56ade34cbee5c682f569a0357c61c7d334140e3391a271d139ebbb07b5"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

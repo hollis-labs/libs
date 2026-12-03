@@ -1,0 +1,167 @@
+{
+  "description": "A zoom inside a context inside a topic: the action's scope starts at the zoom.",
+  "input": {
+    "text": "::topic Search\n::context_start Ranking\nBM25 baseline first.\n::zoom tokenizer\nSplit on unicode word boundaries.\n::question Do we stem?\n::zoom_out\n::context_end"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "topic",
+        "canonical": "topic",
+        "category": "structure",
+        "prompt": "Search",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "5ff71b64d77c0ce925d8c83d1f02ca8b51d2c8dab9e712b3e2d6506c1cf58a65"
+      },
+      {
+        "id": "d2",
+        "command": "context_start",
+        "canonical": "context_start",
+        "category": "structure",
+        "prompt": "Ranking",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 1
+        },
+        "segment_id": "s2",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "55b7b1d571df15c369db431c836e0f0bd8ff17f3d1f2b1b254035ba881203b7d"
+      },
+      {
+        "id": "d3",
+        "command": "zoom",
+        "canonical": "zoom",
+        "category": "structure",
+        "prompt": "tokenizer",
+        "position": {
+          "unit": "line",
+          "line": 4,
+          "col": 1
+        },
+        "segment_id": "s3",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "296e09ae7eea84a4d39f36f3776aa973b9dcb9797bcf7e864983b54f3bcbfdee"
+      },
+      {
+        "id": "d4",
+        "command": "question",
+        "canonical": "question",
+        "category": "action",
+        "prompt": "Do we stem?",
+        "position": {
+          "unit": "line",
+          "line": 6,
+          "col": 1
+        },
+        "segment_id": "s3",
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 4
+          },
+          "end": {
+            "unit": "line",
+            "line": 5
+          }
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "154de6b78ab71670207eb20bd4e871139e301f399d4c965b03fb1576e3a0105b"
+      },
+      {
+        "id": "d5",
+        "command": "zoom_out",
+        "canonical": "zoom_out",
+        "category": "structure",
+        "prompt": "",
+        "position": {
+          "unit": "line",
+          "line": 7,
+          "col": 1
+        },
+        "segment_id": "s3",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "ad3fa0057d6e1a8d64f232c16491b905ba395bf1ea680fa7884425ba52c2d7b3"
+      },
+      {
+        "id": "d6",
+        "command": "context_end",
+        "canonical": "context_end",
+        "category": "structure",
+        "prompt": "",
+        "position": {
+          "unit": "line",
+          "line": 8,
+          "col": 1
+        },
+        "segment_id": "s2",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "7db240389fab9125f69af3c9d372927d9cb4a6c28d40005d6c1140e2bc3eb92b"
+      }
+    ],
+    "segments": [
+      {
+        "id": "s1",
+        "kind": "topic",
+        "title": "Search",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 8
+          }
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "context",
+        "title": "Ranking",
+        "parent_id": "s1",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 2
+          },
+          "end": {
+            "unit": "line",
+            "line": 8
+          }
+        }
+      },
+      {
+        "id": "s3",
+        "kind": "zoom",
+        "title": "tokenizer",
+        "parent_id": "s2",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 4
+          },
+          "end": {
+            "unit": "line",
+            "line": 7
+          }
+        }
+      }
+    ],
+    "diagnostics": []
+  }
+}

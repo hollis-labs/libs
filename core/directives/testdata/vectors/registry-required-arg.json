@@ -1,0 +1,70 @@
+{
+  "description": "A missing required arg lowers confidence.",
+  "input": {
+    "text": "::remind call mom\n::remind at=18:00 call dad"
+  },
+  "options": {
+    "registry_overrides": [
+      {
+        "version": 1,
+        "commands": [
+          {
+            "name": "remind",
+            "category": "action",
+            "args": {
+              "keys": [
+                {
+                  "name": "at",
+                  "required": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "remind",
+        "canonical": "remind",
+        "category": "action",
+        "prompt": "call mom",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "confidence": 0.85,
+        "status": "accepted",
+        "reasons": [
+          "missing_arg:at"
+        ],
+        "hash": "1c72fb2bdd74fce5e4d218cf4982b9148aa98b88d6f28d6e9ae58375789305fa"
+      },
+      {
+        "id": "d2",
+        "command": "remind",
+        "canonical": "remind",
+        "category": "action",
+        "args": {
+          "at": "18:00"
+        },
+        "prompt": "call dad",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 1
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "ecbda696de1c8bd931b71d9cd2a5b42f12a6b3e41a17b309c1924ad7b9c375e6"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

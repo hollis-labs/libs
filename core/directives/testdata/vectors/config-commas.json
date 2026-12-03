@@ -1,0 +1,99 @@
+{
+  "description": "Config accepts comma separators.",
+  "input": {
+    "text": "::topic T\n::config voice=technical, project=carrier\ntext\n::note x"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "topic",
+        "canonical": "topic",
+        "category": "structure",
+        "prompt": "T",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "83c7e5af5b37ecf80db5ad5ff006fcadeacc584e1d19933546067e057f582d39"
+      },
+      {
+        "id": "d2",
+        "command": "config",
+        "canonical": "config",
+        "category": "config",
+        "args": {
+          "project": "carrier",
+          "voice": "technical"
+        },
+        "prompt": "",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "77bb77ba64357159de26ae2dcfe5e11948be244dedb68c8c07764768e21c214f"
+      },
+      {
+        "id": "d3",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "prompt": "x",
+        "position": {
+          "unit": "line",
+          "line": 4,
+          "col": 1
+        },
+        "segment_id": "s1",
+        "scope": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 3
+          }
+        },
+        "config": {
+          "project": "carrier",
+          "voice": "technical"
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "59f4ec1f4fc3e4a05fed7bf5b9a9a321d2c0af60ae79f0398d0c78bd2f3d8bbc"
+      }
+    ],
+    "segments": [
+      {
+        "id": "s1",
+        "kind": "topic",
+        "title": "T",
+        "span": {
+          "start": {
+            "unit": "line",
+            "line": 1
+          },
+          "end": {
+            "unit": "line",
+            "line": 4
+          }
+        },
+        "config": {
+          "project": "carrier",
+          "voice": "technical"
+        }
+      }
+    ],
+    "diagnostics": []
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "description": "A key the command does not declare ends the args; it is prompt text.",
+  "input": {
+    "text": "::todo owner=sam fix the flaky test"
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "todo",
+        "canonical": "todo",
+        "category": "action",
+        "prompt": "owner=sam fix the flaky test",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "8e9166fa652ca5759f28dab7ea1f7dede3c939eae6342846e61bced3d69e574f"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}

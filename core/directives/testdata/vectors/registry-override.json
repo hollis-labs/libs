@@ -1,0 +1,91 @@
+{
+  "description": "Overrides add a command, set maps_to and disable another.",
+  "input": {
+    "text": "::standup yesterday: parser\n::note keep\n::idea gone"
+  },
+  "options": {
+    "registry_overrides": [
+      {
+        "version": 1,
+        "commands": [
+          {
+            "name": "standup",
+            "category": "action",
+            "description": "Daily standup entry.",
+            "maps_to": "recipe.standup"
+          },
+          {
+            "name": "note",
+            "aliases": [
+              "n"
+            ],
+            "category": "action",
+            "maps_to": "recipe.note"
+          },
+          {
+            "name": "idea",
+            "category": "action",
+            "disabled": true
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "version": "directives/1",
+    "directives": [
+      {
+        "id": "d1",
+        "command": "standup",
+        "canonical": "standup",
+        "category": "action",
+        "maps_to": "recipe.standup",
+        "prompt": "yesterday: parser",
+        "position": {
+          "unit": "line",
+          "line": 1,
+          "col": 1
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "38bd3613801aff39e1164e5c7bff0510f2f58c8b57a01c2cb1aafee966e5dcf1"
+      },
+      {
+        "id": "d2",
+        "command": "note",
+        "canonical": "note",
+        "category": "action",
+        "maps_to": "recipe.note",
+        "prompt": "keep",
+        "position": {
+          "unit": "line",
+          "line": 2,
+          "col": 1
+        },
+        "confidence": 1,
+        "status": "accepted",
+        "hash": "192f6492806ea11d0fee3012ef7c1522b3a26c1285fa6afe61b7e2555ee0a9a5"
+      },
+      {
+        "id": "d3",
+        "command": "idea",
+        "canonical": "idea",
+        "category": "action",
+        "prompt": "gone",
+        "position": {
+          "unit": "line",
+          "line": 3,
+          "col": 1
+        },
+        "confidence": 0.7,
+        "status": "review",
+        "reasons": [
+          "unknown_command"
+        ],
+        "hash": "1bb36f4a42563e5902f6e5a1111578cee90db342d13f0dc09dc84e56adf55d7a"
+      }
+    ],
+    "segments": [],
+    "diagnostics": []
+  }
+}
