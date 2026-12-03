@@ -13,9 +13,15 @@ import (
 // change here needs a new Version.
 const wantHash = "722c943a773bded952168d11c3b6849c7bad8ca73571a515aafb2bf6db7e5dab"
 
+// The document/2 definition hash.
+const wantHashV2 = "0f921ae1878d6ed704f2bd2af5276cc5fd7ad9985869940c48fd7182376ac68f"
+
 func TestDefinitionHash(t *testing.T) {
-	if got := document.Kind.Hash(); got != wantHash {
+	if got := document.KindV1.Hash(); got != wantHash {
 		t.Fatalf("document/1 hash = %s, want %s", got, wantHash)
+	}
+	if got := document.Kind.Hash(); got != wantHashV2 {
+		t.Fatalf("document/2 hash = %s, want %s", got, wantHashV2)
 	}
 }
 
@@ -58,5 +64,31 @@ func TestValidate(t *testing.T) {
 	}
 	if _, err := document.Parse([]byte(`{"title":"t","body":"b","frontmatter":{}}`)); err == nil {
 		t.Error("unknown property accepted")
+	}
+}
+
+func TestVersions(t *testing.T) {
+	v1, v2 := document.DefinitionV1(), document.Definition()
+	if v1.Version != 1 || v2.Version != 2 || len(v1.Index.Embed) != 0 ||
+		len(v2.Index.Embed) != 1 || v2.Index.Embed[0] != "body" {
+		t.Fatalf("versions: %+v / %+v", v1, v2)
+	}
+	// Version 2 is version 1 with index.embed, nothing else.
+	v2.Version, v2.Index.Embed = 1, nil
+	h1, _ := v1.Hash()
+	if h, _ := v2.Hash(); h != h1 {
+		t.Fatal("version 2 differs from version 1 beyond version and index.embed")
+	}
+	reg := objects.NewRegistry()
+	for _, d := range []objects.KindDef{document.DefinitionV1(), document.Definition()} {
+		if _, err := reg.Register(d, objects.SourceCode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if e, err := reg.Latest(document.Name); err != nil || e.Kind.Ref().Version != 2 {
+		t.Fatalf("latest: %v %v", e.Kind.Ref(), err)
+	}
+	if document.Kind.Hash() == document.KindV1.Hash() {
+		t.Fatal("same hash")
 	}
 }

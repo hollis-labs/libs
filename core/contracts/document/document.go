@@ -1,12 +1,15 @@
-// Package document is the document kind, version 1: a finished piece of
+// Package document is the document kind, version 2: a finished piece of
 // writing (a report, a decision record, a procedure, an investigation) kept
 // as text. A newer document replaces an older one through its "supersedes"
 // edge; the older reads its replacement through the inverse,
 // "superseded_by". Edits that keep the same document are revisions of it.
 //
 // The schema is embedded as schemas/document-1.json. Documents are
-// revisioned, kept until deleted, filtered by doc_type and source, and
-// searched by title, summary and body. The author is the object's
+// revisioned, kept until deleted, filtered by doc_type and source,
+// searched by title, summary and body, and the body is embedded for vector
+// search. Version 2 differs from version 1 only in that index.embed; both
+// share the data schema and lifecycle, so an object moves between them
+// freely. The author is the object's
 // meta.created_by.
 //
 // Producer-specific fields (frontmatter, routing, delivery) do not belong in
@@ -23,8 +26,12 @@ import (
 const (
 	// Name is the kind name.
 	Name = "document"
-	// Version is the kind version this package defines.
-	Version = 1
+	// Version is the current kind version: version 1 with the body marked
+	// for embedding (index.embed). The data schema is the same.
+	Version = 2
+	// VersionV1 is the first version, still registered for the objects
+	// written with it.
+	VersionV1 = 1
 	// EdgeSupersedes is the edge from a document to the one it replaces.
 	EdgeSupersedes = "supersedes"
 	// EdgeSupersededBy is the inverse of [EdgeSupersedes], read from the
@@ -64,11 +71,20 @@ type Document struct {
 // Schema returns a copy of the JSON Schema of a document's data.
 func Schema() []byte { return slices.Clone(schema) }
 
-// Definition returns the document kind definition.
+// Definition returns the current document kind definition ([Version]):
+// [DefinitionV1] with the body in index.embed.
 func Definition() objects.KindDef {
+	d := DefinitionV1()
+	d.Version = Version
+	d.Index.Embed = []string{"body"}
+	return d
+}
+
+// DefinitionV1 returns the document kind definition, version 1.
+func DefinitionV1() objects.KindDef {
 	return objects.KindDef{
 		Name:    Name,
-		Version: Version,
+		Version: VersionV1,
 		Schema:  Schema(),
 		Lifecycle: objects.Lifecycle{
 			Mutability: objects.Revisioned,
@@ -94,8 +110,11 @@ func Definition() objects.KindDef {
 	}
 }
 
-// Kind ties [Document] to its definition.
+// Kind ties [Document] to its current definition.
 var Kind = objects.MustKind[Document](Definition())
+
+// KindV1 ties [Document] to version 1. Its data reads as version 2 data.
+var KindV1 = objects.MustKind[Document](DefinitionV1())
 
 // Parse validates and decodes a document's JSON data strictly.
 func Parse(data []byte) (Document, error) { return Kind.Parse(data) }

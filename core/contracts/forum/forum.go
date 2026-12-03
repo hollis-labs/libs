@@ -1,5 +1,5 @@
-// Package forum holds three kinds, each at version 1: forum, thread and
-// post. A forum has threads and a thread has posts, both through a "has"
+// Package forum holds three kinds: forum and thread at version 1, post at
+// version 2. A forum has threads and a thread has posts, both through a "has"
 // edge; a thread reads its forum through the inverse "forum", and a post
 // reads its thread through the inverse "thread". A post may reply to another
 // post through its "reply_to" edge, read from the parent as "replies".
@@ -13,8 +13,10 @@
 //   - thread: mutable, kept, filtered by status and pinned, searched by
 //     title. Its has edge to posts is ordered: posts are read in position
 //     order.
-//   - post: revisioned, kept, searched by body. The author is the object's
-//     meta.created_by.
+//   - post: revisioned, kept, searched by body, its body embedded for
+//     vector search. The author is the object's meta.created_by. Version 2
+//     differs from version 1 only in that index.embed; both share the data
+//     schema and lifecycle, so a post moves between them freely.
 //
 // A thread belongs to one forum and a post to one thread by convention. An
 // edge spec bounds the edges a source has, not those a target has, so the
@@ -35,7 +37,12 @@ const (
 	ThreadName    = "thread"
 	ThreadVersion = 1
 	PostName      = "post"
-	PostVersion   = 1
+	// PostVersion is the current post version: version 1 with the body
+	// marked for embedding (index.embed). The data schema is the same.
+	PostVersion = 2
+	// PostVersionV1 is the first post version, still registered for the
+	// posts written with it.
+	PostVersionV1 = 1
 )
 
 // Edge names.
@@ -171,11 +178,20 @@ func ThreadDefinition() objects.KindDef {
 	}
 }
 
-// PostDefinition returns the post kind definition.
+// PostDefinition returns the current post kind definition ([PostVersion]):
+// [PostDefinitionV1] with the body in index.embed.
 func PostDefinition() objects.KindDef {
+	d := PostDefinitionV1()
+	d.Version = PostVersion
+	d.Index.Embed = []string{"body"}
+	return d
+}
+
+// PostDefinitionV1 returns the post kind definition, version 1.
+func PostDefinitionV1() objects.KindDef {
 	return objects.KindDef{
 		Name:    PostName,
-		Version: PostVersion,
+		Version: PostVersionV1,
 		Schema:  PostSchema(),
 		Lifecycle: objects.Lifecycle{
 			Mutability: objects.Revisioned,
@@ -201,9 +217,13 @@ var (
 	ForumKind  = objects.MustKind[Forum](ForumDefinition())
 	ThreadKind = objects.MustKind[Thread](ThreadDefinition())
 	PostKind   = objects.MustKind[Post](PostDefinition())
+	// PostKindV1 ties [Post] to post version 1. Its data reads as version 2
+	// data.
+	PostKindV1 = objects.MustKind[Post](PostDefinitionV1())
 )
 
-// Definitions returns the forum, thread and post definitions, in that order.
+// Definitions returns the current forum, thread and post definitions, in that
+// order. [PostDefinitionV1] is not among them.
 func Definitions() []objects.KindDef {
 	return []objects.KindDef{ForumDefinition(), ThreadDefinition(), PostDefinition()}
 }
