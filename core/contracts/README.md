@@ -10,10 +10,10 @@ hold no storage and no service.
 |---|---|
 | `objects` | The object envelope, the kind definition and its meta-schema, edge specs, the definition hash, an in-memory kind registry, and the `Kind[T]` Model helper. |
 | `tag` | The `tag` kind, version 1. |
-| `comment` | The `comment` kind, version 1, with an `on` edge to any kind. |
+| `comment` | The `comment` kind, version 2 (body embedded; version 1 still exported), with an `on` edge to any kind. |
 | `collection` | The `collection` kind, version 1, with an ordered `contains` edge to any kind. |
-| `forum` | The `forum`, `thread` and `post` kinds, version 1: `forum —has→ thread —has(ordered)→ post`, `post —reply_to→ post`. |
-| `document` | The `document` kind, version 1, with a `supersedes` edge to a document. |
+| `forum` | The `forum` and `thread` kinds, version 1, and `post`, version 2 (body embedded; version 1 still exported): `forum —has→ thread —has(ordered)→ post`, `post —reply_to→ post`. |
+| `document` | The `document` kind, version 2 (body embedded; version 1 still exported), with a `supersedes` edge to a document. |
 | `attachment` | The `attachment` kind, version 1: a blob reference, with an `attached_to` edge to any kind. |
 | `inbox` | The `inbox-item` kind, version 1: review status, with a `subject` edge to any kind. |
 

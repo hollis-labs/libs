@@ -4,6 +4,28 @@ This module is versioned independently with `core/contracts/vX.Y.Z` tags.
 
 ## Unreleased
 
+## v0.3.0 — 2026-12-03
+
+### Added
+
+- `comment`, `document`, `forum` (post): version 2 of the `comment`,
+  `document` and `post` kinds, identical to version 1 except that
+  `index.embed` names `body`, so search embeds it. Same data schema and
+  lifecycle, so objects move between the versions freely.
+- `comment.DefinitionV1`/`KindV1`/`VersionV1`, the same for `document`, and
+  `forum.PostDefinitionV1`/`PostKindV1`/`PostVersionV1`: version 1, still
+  exported for stores that hold objects written with it.
+
+### Changed
+
+- `comment.Definition`/`Kind`/`Version`, `document.Definition`/`Kind`/
+  `Version` and `forum.PostDefinition`/`PostKind`/`PostVersion` now name
+  version 2. Register version 1 beside it where objects of version 1 exist.
+
+### Unchanged
+
+- The version 1 definitions and their golden hashes.
+
 ## v0.2.0 — 2026-12-02
 
 ### Added

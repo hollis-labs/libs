@@ -14,10 +14,11 @@ var wantHashes = map[string]string{
 	"forum/1":  "5fa9cacb336a1f24ff0d43bb76d05a952a14b7704b1795842adebc35c047dcd6",
 	"thread/1": "f53927d0e7af2e13ac38363659fa7c0cf38b9382e2cd979d98b7ba311a2eba4b",
 	"post/1":   "33b329821d62d13d778c4011f76653578016c24cf65a491f0a4ca6c85fe49126",
+	"post/2":   "9f802a9977171c5174f7db21a50d8a60c602d41c69894ffa815bda4097e0b2c4",
 }
 
 func TestDefinitionHashes(t *testing.T) {
-	for _, c := range []*objects.Compiled{forum.ForumKind.Compiled(), forum.ThreadKind.Compiled(), forum.PostKind.Compiled()} {
+	for _, c := range []*objects.Compiled{forum.ForumKind.Compiled(), forum.ThreadKind.Compiled(), forum.PostKind.Compiled(), forum.PostKindV1.Compiled()} {
 		if got := c.Hash(); got != wantHashes[c.Ref().String()] {
 			t.Errorf("%s hash = %s, want %s", c.Ref(), got, wantHashes[c.Ref().String()])
 		}
@@ -82,5 +83,31 @@ func TestValidate(t *testing.T) {
 		if _, err := forum.ParsePost([]byte(raw)); err == nil {
 			t.Errorf("%s: expected an error", raw)
 		}
+	}
+}
+
+func TestVersions(t *testing.T) {
+	v1, v2 := forum.PostDefinitionV1(), forum.PostDefinition()
+	if v1.Version != 1 || v2.Version != 2 || len(v1.Index.Embed) != 0 ||
+		len(v2.Index.Embed) != 1 || v2.Index.Embed[0] != "body" {
+		t.Fatalf("versions: %+v / %+v", v1, v2)
+	}
+	// Version 2 is version 1 with index.embed, nothing else.
+	v2.Version, v2.Index.Embed = 1, nil
+	h1, _ := v1.Hash()
+	if h, _ := v2.Hash(); h != h1 {
+		t.Fatal("version 2 differs from version 1 beyond version and index.embed")
+	}
+	reg := objects.NewRegistry()
+	for _, d := range []objects.KindDef{forum.PostDefinitionV1(), forum.PostDefinition()} {
+		if _, err := reg.Register(d, objects.SourceCode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if e, err := reg.Latest(forum.PostName); err != nil || e.Kind.Ref().Version != 2 {
+		t.Fatalf("latest: %v %v", e.Kind.Ref(), err)
+	}
+	if forum.PostKind.Hash() == forum.PostKindV1.Hash() {
+		t.Fatal("same hash")
 	}
 }
