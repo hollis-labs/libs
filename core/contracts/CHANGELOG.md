@@ -7,21 +7,34 @@ This module is versioned independently with `core/contracts/vX.Y.Z` tags.
 ### Added
 
 - `ref`: `Ref`, a `<scheme>:<rest>` pointer to a web page or to a thing in
-  any system (the scheme set is open). `Parse` checks the shape (a scheme,
-  a non-empty rest, no whitespace, a host and no credentials on web refs);
-  `Normalize` lowercases the scheme and, for web refs, the host, and drops
-  default ports, fragments and tracking parameters (`TrackingParams`,
-  `TrackingPrefixes`), sorting the query. Other refs keep their rest as is.
+  any system (the scheme set is open). `Parse` checks the shape: a scheme of
+  at least two characters, a non-empty rest, no whitespace, control
+  characters or backslashes, no credentials and a host on web refs; it
+  refuses the schemes that carry code or content (`javascript`, `vbscript`,
+  `data`, `about`, `blob`) and host-and-port input (`localhost:8080`,
+  `example.com:8080/path`). `Normalize` (rules versioned as
+  `NormalizationVersion` 1) lowercases the scheme and, for web refs, the
+  host (IDNA ASCII form, trailing dot dropped, IPv6 kept in brackets), drops
+  default ports, fragments (except single-page routes `#/...`, `#!...`) and
+  tracking parameters (`TrackingParams`), normalizes percent-encoding and dot
+  segments, and sorts the query, split by hand so pairs that do not decode
+  are kept. Other refs keep their rest as is: `git:owner/repo` and an https
+  URL of the same repository are different identities.
 - `bookmark`: the `bookmark` kind, version 1: a target ref, title,
-  description, summary, site, images, media type, notes (each with its
-  time), related refs, a correlation, provenance, and a count of distinct
-  saves with their ids and times. Filter fields `target_ref`,
-  `media_type`, `saved_by`, `save_count`; a `points_to` edge to any kind,
-  inverse `bookmarked_by`. `ID` derives a stable object id from a
-  namespace and the normalized target (with an optional seed), and `Merge`
-  applies a save: counted once per save id, the newest save wins conflicts,
-  empty fields are filled, notes and refs are merged, and a changed
-  description or summary is reported for the writer to merge.
+  description, summary, site, images (http(s) only), media type, notes (each
+  with its time), related refs, a correlation, provenance, a count of
+  distinct saves with their ids and times (and digests of trimmed ones), and
+  per-field stamps. Filter fields `target_ref`, `media_type`, `saved_by`,
+  `save_count`; a `points_to` edge to any kind, inverse `bookmarked_by`.
+  `ID` derives a stable object id from the kind, `ref.NormalizationVersion`,
+  a namespace and the normalized target (with an optional seed; fields
+  length-prefixed; an invalid target is an error). `Merge` applies a save
+  (a save id and a time required): counted once per save id (a known save
+  still applies its fields); every single value is the newest save's by
+  time, then save id, so the order saves arrive in does not matter; notes
+  and refs merged; text cut to the limits of the schema; a changed
+  description or summary reported for the writer to merge. `DisplayTitle`
+  falls back to the target.
 
 ## v0.4.0 — 2026-12-03
 

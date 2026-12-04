@@ -16,7 +16,7 @@ hold no storage and no service.
 | `document` | The `document` kind, version 2 (body embedded; version 1 still exported), with a `supersedes` edge to a document. |
 | `attachment` | The `attachment` kind, version 1: a blob reference, with an `attached_to` edge to any kind. |
 | `inbox` | The `inbox-item` kind, version 1: review status, with a `subject` edge to any kind. |
-| `bookmark` | The `bookmark` kind, version 1: a pointer to a ref with what is known about it, notes and a save count, with a `points_to` edge to any kind (read back as `bookmarked_by`); `ID` for one bookmark per target and `Merge` for re-saves. |
+| `bookmark` | The `bookmark` kind, version 1: a pointer to a ref with what is known about it, notes, a save count and per-field stamps (order-independent merge), with a `points_to` edge to any kind (read back as `bookmarked_by`); `ID` for one bookmark per target and `Merge` for re-saves. |
 | `ref` | Refs (not a kind): a `<scheme>:<rest>` pointer to a web page or a thing in any system, with parsing and normalization (web refs lose tracking parameters, fragments and default ports). |
 | `directive` | The directives/1 contract (not a kind): a directive parse result (directives, segments, diagnostics) and the command registry, as Go types and one JSON Schema document with a definition per part. |
 

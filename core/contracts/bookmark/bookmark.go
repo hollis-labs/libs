@@ -10,15 +10,21 @@
 // One live bookmark per target is the writer's rule, kept with ID (a stable
 // object id derived from the namespace and the normalized target): saving the
 // same target again updates the bookmark through Merge, which counts the save
-// (once per distinct save id) and merges what the new save brings.
+// (once per distinct save id) and merges what the new save brings. Merge is
+// order-independent: the same saves applied in any order give the same
+// bookmark (every single value carries the stamp of the save that set it).
 package bookmark
 
 import (
 	"crypto/sha256"
 	_ "embed"
+	"errors"
+	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/hollis-labs/libs/core/contracts/objects"
 	"github.com/hollis-labs/libs/core/contracts/ref"
@@ -38,6 +44,12 @@ const (
 	MaxSaves = 200
 	MaxNotes = 200
 	MaxRefs  = 256
+	// MaxTrimmedSaves bounds the digests of saves trimmed from Saves.
+	MaxTrimmedSaves = 10000
+	// Limits of the text fields (characters).
+	MaxTitle       = 512
+	MaxDescription = 4096
+	MaxNote        = 16384
 )
 
 //go:embed schemas/bookmark-1.json
@@ -46,8 +58,10 @@ var schema []byte
 // Bookmark is the data of a bookmark object.
 type Bookmark struct {
 	// TargetRef is what the bookmark points to (a ref, normalized).
-	TargetRef   string `json:"target_ref"`
-	Title       string `json:"title"`
+	TargetRef string `json:"target_ref"`
+	// Title is the target's title; empty when no save brought one (see
+	// DisplayTitle).
+	Title       string `json:"title,omitempty"`
 	Description string `json:"description,omitempty"`
 	// Summary is a summary of the target, written by whoever read it.
 	Summary    string `json:"summary,omitempty"`
@@ -56,22 +70,30 @@ type Bookmark struct {
 	FaviconURL string `json:"favicon_url,omitempty"`
 	// MediaType says what the target is ("article", "video", "repo", ...).
 	MediaType string `json:"media_type,omitempty"`
-	// SavedBy names the app or agent of the latest save.
+	// SavedBy names the app or agent of the newest save that named one.
 	SavedBy string `json:"saved_by,omitempty"`
 	// SaveCount counts distinct saves (at least 1).
 	SaveCount    int    `json:"save_count"`
 	FirstSavedAt string `json:"first_saved_at,omitempty"`
 	LastSavedAt  string `json:"last_saved_at,omitempty"`
-	// Saves are the counted saves, oldest first, the last MaxSaves kept.
+	// Saves are the counted saves, oldest first, the newest MaxSaves kept.
 	Saves []Save `json:"saves,omitempty"`
-	// Note is the primary note: the latest one.
+	// TrimmedSaves are digests (SaveDigest) of counted saves trimmed from
+	// Saves, the newest MaxTrimmedSaves kept: a replay of one is not counted
+	// again, and an older save (a backdated import) is still counted.
+	TrimmedSaves []string `json:"trimmed_saves,omitempty"`
+	// Note is the primary note: the newest one.
 	Note string `json:"note,omitempty"`
 	// Notes are every note with its time, oldest first, exact duplicates
-	// merged, the last MaxNotes kept.
+	// merged into the newest copy, the newest MaxNotes kept.
 	Notes       []Note              `json:"notes,omitempty"`
 	Refs        []string            `json:"refs,omitempty"`
 	Correlation objects.Correlation `json:"correlation,omitzero"`
 	Provenance  *Provenance         `json:"provenance,omitempty"`
+	// Stamps say which save set each single value (field name, or
+	// "correlation.<id>", or "provenance"): Merge keeps the value of the
+	// newest save, whatever the order the saves arrive in.
+	Stamps map[string]Stamp `json:"stamps,omitempty"`
 }
 
 // Save is one counted save.
@@ -82,6 +104,12 @@ type Save struct {
 	By string `json:"by,omitempty"`
 }
 
+// Stamp is the save that set a value: its time and id.
+type Stamp struct {
+	At   string `json:"at"`
+	Save string `json:"save"`
+}
+
 // Note is one note.
 type Note struct {
 	Text string `json:"text"`
@@ -89,7 +117,7 @@ type Note struct {
 	By   string `json:"by,omitempty"`
 }
 
-// Provenance is where the latest save came from.
+// Provenance is where the newest save came from.
 type Provenance struct {
 	SourceApp   string `json:"source_app,omitempty"`
 	WindowTitle string `json:"window_title,omitempty"`
@@ -137,20 +165,61 @@ func Definition() objects.KindDef {
 var Kind = objects.MustKind[Bookmark](Definition())
 
 // Parse validates and decodes a bookmark's JSON data strictly.
-func Parse(data []byte) (Bookmark, error) { return Kind.Parse(data) }
+func Parse(data []byte) (Bookmark, error) {
+	b, err := Kind.Parse(data)
+	if err != nil {
+		return Bookmark{}, err
+	}
+	return b, b.checkRefs()
+}
 
-// Validate checks the bookmark against its schema.
-func (b Bookmark) Validate() error { return Kind.Validate(b) }
+// Validate checks the bookmark against its schema, and its refs with
+// package ref.
+func (b Bookmark) Validate() error {
+	if err := Kind.Validate(b); err != nil {
+		return err
+	}
+	return b.checkRefs()
+}
+
+func (b Bookmark) checkRefs() error {
+	if _, err := ref.Parse(b.TargetRef); err != nil {
+		return fmt.Errorf("target_ref: %w", err)
+	}
+	for i, r := range b.Refs {
+		if _, err := ref.Parse(r); err != nil {
+			return fmt.Errorf("refs[%d]: %w", i, err)
+		}
+	}
+	return nil
+}
+
+// DisplayTitle is the title to show: Title, else the target ref.
+func (b Bookmark) DisplayTitle() string {
+	if b.Title != "" {
+		return b.Title
+	}
+	return b.TargetRef
+}
 
 // ID is the stable object id of the bookmark of target in namespace: a ULID
-// (zero time, 80 bits of a SHA-256 of the namespace and the normalized
-// target). seed, when not empty, derives another id for the same target (a
-// writer that recreates a bookmark deleted before).
-func ID(namespace string, target ref.Ref, seed string) string {
-	h := sha256.Sum256([]byte("bookmark\n" + namespace + "\n" + string(target.Normalize()) + "\n" + seed))
+// (zero time, 80 bits of a SHA-256 of the kind, ref.NormalizationVersion, the
+// namespace, the normalized target and seed, each length-prefixed). seed, when
+// not empty, derives another id for the same target (a writer that recreates
+// a bookmark deleted before). An invalid target is an error.
+func ID(namespace string, target ref.Ref, seed string) (string, error) {
+	n, err := ref.Normalize(string(target))
+	if err != nil {
+		return "", err
+	}
+	var in strings.Builder
+	for _, f := range []string{Name, strconv.Itoa(ref.NormalizationVersion), namespace, string(n), seed} {
+		in.WriteString(strconv.Itoa(len(f)) + ":" + f + "\n")
+	}
+	h := sha256.Sum256([]byte(in.String()))
 	var b [16]byte
 	copy(b[6:], h[:10])
-	return ulid(b)
+	return ulid(b), nil
 }
 
 const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -177,11 +246,12 @@ func ulid(b [16]byte) string {
 
 // Incoming is what one save brings.
 type Incoming struct {
-	// SaveID identifies the save; a save whose id is already in Saves is not
-	// counted again (a replay or a retry).
+	// SaveID identifies the save (required): a save whose id was counted is
+	// not counted again (a replay or a retry).
 	SaveID string
-	At     time.Time
-	By     string
+	// At is when the save was made (required).
+	At time.Time
+	By string
 
 	Title, Description, Summary, Site, ImageURL, FaviconURL, MediaType string
 	Note                                                               string
@@ -190,9 +260,18 @@ type Incoming struct {
 	Provenance                                                         *Provenance
 }
 
+// SaveDigest is the digest TrimmedSaves keeps of a save id.
+func SaveDigest(id string) string {
+	h := sha256.Sum256([]byte(id))
+	return fmt.Sprintf("%x", h[:8])
+}
+
 // Result says what Merge did.
 type Result struct {
-	// Counted is false when the save had been counted before.
+	// Counted is false when the save was counted before (its fields are still
+	// applied: a later read of the same save may bring more), or when every
+	// trimmed digest is used up and the save is older than every save kept
+	// (it may have been counted and trimmed: nothing is applied).
 	Counted bool
 	// DescriptionChanged and SummaryChanged report a new, different, non-empty
 	// value replacing an earlier non-empty one (a writer may merge the two),
@@ -201,70 +280,151 @@ type Result struct {
 	PreviousDescription, PreviousSummary string
 }
 
+// ErrSave is wrapped by Merge's errors: the save cannot be applied.
+var ErrSave = errors.New("bookmark: invalid save")
+
 // Merge applies one save to b (the zero Bookmark for the first save) and
-// returns the result. The save is counted once per distinct id. The newest
-// save wins conflicts: single values (title, site, images, media type,
-// saved_by, description, summary, provenance) take its non-empty values, and a
-// conflicting correlation value is its value; empty fields are filled from any
-// save. A save older than the latest one counted (one that arrives late) only
-// fills empty fields. Notes are kept, each with its time, oldest first; an
-// exact duplicate is merged into the latest copy, and the latest note is the
-// primary one. Refs are a union. A save already counted changes nothing
-// (Counted false).
-func Merge(b Bookmark, in Incoming, target ref.Ref) (Bookmark, Result) {
+// returns the result. The save is counted once per distinct id; a save
+// counted before still applies its fields (an enrichment of the same save).
+// Every single
+// value (title, description, summary, site, images, media type, saved_by,
+// each correlation id, provenance) is the non-empty value of the newest save
+// that brought one, newest by (At, SaveID), so the order saves arrive in does
+// not matter. Notes are kept, each with its time, oldest first; an exact
+// duplicate is merged into its newest copy, and the newest note is the
+// primary one. Refs are a union of normalized refs. Text longer than the
+// schema allows is cut.
+func Merge(b Bookmark, in Incoming, target ref.Ref) (Bookmark, Result, error) {
 	var res Result
+	t, err := ref.Normalize(string(target))
+	switch {
+	case err != nil:
+		return b, res, fmt.Errorf("%w: target: %v", ErrSave, err)
+	case strings.TrimSpace(in.SaveID) == "":
+		return b, res, fmt.Errorf("%w: a save id is required", ErrSave)
+	case in.At.IsZero():
+		return b, res, fmt.Errorf("%w: a save time is required", ErrSave)
+	case b.TargetRef != "" && b.TargetRef != string(t):
+		return b, res, fmt.Errorf("%w: the bookmark points to %s, not %s", ErrSave, b.TargetRef, t)
+	}
+	refs := make([]string, 0, len(in.Refs))
+	for _, r := range in.Refs {
+		n, err := ref.Normalize(r)
+		if err != nil {
+			return b, res, fmt.Errorf("%w: refs: %v", ErrSave, err)
+		}
+		refs = append(refs, string(n))
+	}
 	at := in.At.UTC().Format(time.RFC3339Nano)
-	if in.SaveID != "" {
-		for _, s := range b.Saves {
-			if s.ID == in.SaveID {
-				return b, res
+	st := Stamp{At: at, Save: strings.TrimSpace(in.SaveID)}
+	known := slices.Contains(b.TrimmedSaves, SaveDigest(st.Save))
+	for _, s := range b.Saves {
+		if s.ID == st.Save {
+			known = true
+			st.At, at = s.At, s.At // the save's own time, as counted
+		}
+	}
+	if !known && len(b.TrimmedSaves) >= MaxTrimmedSaves && len(b.Saves) >= MaxSaves &&
+		!newer(st, Stamp{At: b.Saves[0].At, Save: b.Saves[0].ID}) {
+		return b, res, nil
+	}
+	// Work on copies: b's slices and map are the caller's.
+	b.Saves, b.Notes, b.Refs = slices.Clone(b.Saves), slices.Clone(b.Notes), slices.Clone(b.Refs)
+	b.TrimmedSaves = slices.Clone(b.TrimmedSaves)
+	stamps := make(map[string]Stamp, len(b.Stamps)+4)
+	for k, v := range b.Stamps {
+		stamps[k] = v
+	}
+	b.Stamps = stamps
+	if b.Provenance != nil {
+		p := *b.Provenance
+		b.Provenance = &p
+	}
+
+	b.TargetRef = string(t)
+	if !known {
+		res.Counted = true
+		b.SaveCount++
+		b.Saves = append(b.Saves, Save{ID: st.Save, At: at, By: in.By})
+		slices.SortStableFunc(b.Saves, func(x, y Save) int { return cmpStamp(Stamp{x.At, x.ID}, Stamp{y.At, y.ID}) })
+		if n := len(b.Saves) - MaxSaves; n > 0 {
+			for _, s := range b.Saves[:n] {
+				b.TrimmedSaves = append(b.TrimmedSaves, SaveDigest(s.ID))
+			}
+			b.Saves = b.Saves[n:]
+			if m := len(b.TrimmedSaves) - MaxTrimmedSaves; m > 0 {
+				b.TrimmedSaves = b.TrimmedSaves[m:]
 			}
 		}
-	}
-	res.Counted = true
-	newest := b.LastSavedAt == "" || !in.At.Before(parseTime(b.LastSavedAt))
-	b.TargetRef = string(target.Normalize())
-	b.SaveCount++
-	if b.FirstSavedAt == "" || in.At.Before(parseTime(b.FirstSavedAt)) {
-		b.FirstSavedAt = at
-	}
-	if newest {
-		b.LastSavedAt = at
-	}
-	if in.SaveID != "" {
-		b.Saves = append(b.Saves, Save{ID: in.SaveID, At: at, By: in.By})
-		sortByTime(b.Saves, func(s Save) string { return s.At })
-		if len(b.Saves) > MaxSaves {
-			b.Saves = b.Saves[len(b.Saves)-MaxSaves:]
+		if b.FirstSavedAt == "" || before(at, b.FirstSavedAt) {
+			b.FirstSavedAt = at
+		}
+		if b.LastSavedAt == "" || before(b.LastSavedAt, at) {
+			b.LastSavedAt = at
 		}
 	}
-	single := func(dst *string, v string) {
-		if v = strings.TrimSpace(v); v != "" && (newest || *dst == "") {
-			*dst = v
+	// A value is replaced by a newer save, or again by the save that set it.
+	wins := func(key string) (prevOther bool, ok bool) {
+		cur, has := b.Stamps[key]
+		if !has {
+			return false, true
 		}
+		if cur.Save == st.Save {
+			return false, true
+		}
+		return true, newer(st, cur)
 	}
-	single(&b.Title, in.Title)
-	single(&b.Site, in.Site)
-	single(&b.ImageURL, in.ImageURL)
-	single(&b.FaviconURL, in.FaviconURL)
-	single(&b.MediaType, in.MediaType)
-	single(&b.SavedBy, in.By)
-	changed := func(dst *string, v string, flag *bool, prev *string) {
-		v = strings.TrimSpace(v)
-		if v == "" || v == *dst || (!newest && *dst != "") {
-			return
+
+	// set applies v to the field key when the save wins it. It reports whether
+	// it applied v, and whether that replaced a different value another save
+	// had set.
+	set := func(key string, dst *string, v string, max int) (applied, replaced bool) {
+		v = cut(strings.TrimSpace(v), max)
+		if v == "" {
+			return false, false
 		}
-		if *dst != "" {
-			*flag, *prev = true, *dst
+		other, ok := wins(key)
+		if !ok {
+			return false, false
 		}
+		replaced = other && *dst != "" && *dst != v
+		b.Stamps[key] = st
 		*dst = v
+		return true, replaced
 	}
-	changed(&b.Description, in.Description, &res.DescriptionChanged, &res.PreviousDescription)
-	changed(&b.Summary, in.Summary, &res.SummaryChanged, &res.PreviousSummary)
-	if n := strings.TrimSpace(in.Note); n != "" {
+	set("title", &b.Title, in.Title, MaxTitle)
+	set("site", &b.Site, in.Site, 255)
+	set("image_url", &b.ImageURL, in.ImageURL, 2048)
+	set("favicon_url", &b.FaviconURL, in.FaviconURL, 2048)
+	set("media_type", &b.MediaType, in.MediaType, 64)
+	set("saved_by", &b.SavedBy, in.By, 255)
+	prevD, prevS := b.Description, b.Summary
+	if _, r := set("description", &b.Description, in.Description, MaxDescription); r {
+		res.DescriptionChanged, res.PreviousDescription = true, prevD
+	}
+	if _, r := set("summary", &b.Summary, in.Summary, MaxDescription); r {
+		res.SummaryChanged, res.PreviousSummary = true, prevS
+	}
+	for _, f := range objects.CorrelationFields() {
+		v := b.Correlation.Get(f)
+		if ok, _ := set("correlation."+string(f), &v, in.Correlation.Get(f), 255); ok {
+			b.Correlation = setCorrelation(b.Correlation, f, v)
+		}
+	}
+	if p := in.Provenance; p != nil && *p != (Provenance{}) {
+		if _, ok := wins("provenance"); ok {
+			c := *p
+			b.Provenance, b.Stamps["provenance"] = &c, st
+		}
+	}
+	if n := cut(strings.TrimSpace(in.Note), MaxNote); n != "" {
 		b.Notes = append(b.Notes, Note{Text: n, At: at, By: in.By})
-		sortByTime(b.Notes, func(x Note) string { return x.At })
-		// Keep the latest copy of each text.
+		slices.SortStableFunc(b.Notes, func(x, y Note) int {
+			if c := cmpTime(x.At, y.At); c != 0 {
+				return c
+			}
+			return strings.Compare(x.Text, y.Text)
+		})
 		seen := map[string]bool{}
 		kept := make([]Note, 0, len(b.Notes))
 		for i := len(b.Notes) - 1; i >= 0; i-- {
@@ -282,24 +442,21 @@ func Merge(b Bookmark, in Incoming, target ref.Ref) (Bookmark, Result) {
 	if len(b.Notes) > 0 {
 		b.Note = b.Notes[len(b.Notes)-1].Text
 	}
-	for _, r := range in.Refs {
-		if r = strings.TrimSpace(r); r != "" && !slices.Contains(b.Refs, r) && len(b.Refs) < MaxRefs {
-			b.Refs = append(b.Refs, r)
-		}
+	// The union, sorted; past MaxRefs the first in order are kept (so the
+	// result does not depend on the order saves arrive in).
+	b.Refs = slices.Compact(slices.Sorted(slices.Values(append(b.Refs, refs...))))
+	if len(b.Refs) > MaxRefs {
+		b.Refs = b.Refs[:MaxRefs]
 	}
-	for _, f := range objects.CorrelationFields() {
-		if v := in.Correlation.Get(f); v != "" && (newest || b.Correlation.Get(f) == "") {
-			b.Correlation = setCorrelation(b.Correlation, f, v)
-		}
+	return b, res, nil
+}
+
+// cut shortens s to at most n characters.
+func cut(s string, n int) string {
+	if utf8.RuneCountInString(s) <= n {
+		return s
 	}
-	if in.Provenance != nil && *in.Provenance != (Provenance{}) && (newest || b.Provenance == nil) {
-		p := *in.Provenance
-		b.Provenance = &p
-	}
-	if b.Title == "" {
-		b.Title = b.TargetRef
-	}
-	return b, res
+	return strings.TrimSpace(string([]rune(s)[:n]))
 }
 
 func parseTime(s string) time.Time {
@@ -307,11 +464,19 @@ func parseTime(s string) time.Time {
 	return t
 }
 
-// sortByTime orders xs by their time, oldest first, keeping the order of
-// equal times.
-func sortByTime[T any](xs []T, at func(T) string) {
-	slices.SortStableFunc(xs, func(a, b T) int { return parseTime(at(a)).Compare(parseTime(at(b))) })
+func cmpTime(a, b string) int { return parseTime(a).Compare(parseTime(b)) }
+
+func before(a, b string) bool { return cmpTime(a, b) < 0 }
+
+// cmpStamp orders stamps by time, then save id.
+func cmpStamp(a, b Stamp) int {
+	if c := cmpTime(a.At, b.At); c != 0 {
+		return c
+	}
+	return strings.Compare(a.Save, b.Save)
 }
+
+func newer(a, b Stamp) bool { return cmpStamp(a, b) > 0 }
 
 func setCorrelation(c objects.Correlation, f objects.CorrelationField, v string) objects.Correlation {
 	switch f {
