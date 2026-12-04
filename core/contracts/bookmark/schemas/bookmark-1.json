@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "bookmark, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["target_ref", "title", "save_count"],
+  "properties": {
+    "target_ref": { "$ref": "#/$defs/ref" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 512 },
+    "description": { "type": "string", "maxLength": 4096 },
+    "summary": { "type": "string", "maxLength": 4096 },
+    "site": { "type": "string", "maxLength": 255 },
+    "image_url": { "$ref": "#/$defs/ref" },
+    "favicon_url": { "$ref": "#/$defs/ref" },
+    "media_type": { "$ref": "#/$defs/slug" },
+    "saved_by": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "save_count": { "type": "integer", "minimum": 1 },
+    "first_saved_at": { "type": "string", "format": "date-time" },
+    "last_saved_at": { "type": "string", "format": "date-time" },
+    "saves": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "at"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1, "maxLength": 255 },
+          "at": { "type": "string", "format": "date-time" },
+          "by": { "type": "string", "maxLength": 255 }
+        }
+      }
+    },
+    "note": { "type": "string", "maxLength": 16384 },
+    "notes": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text", "at"],
+        "properties": {
+          "text": { "type": "string", "minLength": 1, "maxLength": 16384 },
+          "at": { "type": "string", "format": "date-time" },
+          "by": { "type": "string", "maxLength": 255 }
+        }
+      }
+    },
+    "refs": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/ref" } },
+    "correlation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "project": { "$ref": "#/$defs/id" },
+        "task": { "$ref": "#/$defs/id" },
+        "session": { "$ref": "#/$defs/id" },
+        "agent": { "$ref": "#/$defs/id" },
+        "run": { "$ref": "#/$defs/id" },
+        "trace": { "$ref": "#/$defs/id" },
+        "workstream": { "$ref": "#/$defs/id" }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source_app": { "type": "string", "maxLength": 255 },
+        "window_title": { "type": "string", "maxLength": 2048 },
+        "page_url": { "$ref": "#/$defs/ref" },
+        "origin": { "type": "string", "maxLength": 255 }
+      }
+    }
+  },
+  "$defs": {
+    "ref": { "type": "string", "minLength": 3, "maxLength": 2048, "pattern": "^[A-Za-z][A-Za-z0-9+.-]{0,63}:[^\\s]+$" },
+    "slug": { "type": "string", "maxLength": 64, "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+    "id": { "type": "string", "minLength": 1, "maxLength": 255 }
+  }
+}

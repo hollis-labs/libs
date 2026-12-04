@@ -4,6 +4,25 @@ This module is versioned independently with `core/contracts/vX.Y.Z` tags.
 
 ## Unreleased
 
+### Added
+
+- `ref`: `Ref`, a `<scheme>:<rest>` pointer to a web page or to a thing in
+  any system (the scheme set is open). `Parse` checks the shape (a scheme,
+  a non-empty rest, no whitespace, a host and no credentials on web refs);
+  `Normalize` lowercases the scheme and, for web refs, the host, and drops
+  default ports, fragments and tracking parameters (`TrackingParams`,
+  `TrackingPrefixes`), sorting the query. Other refs keep their rest as is.
+- `bookmark`: the `bookmark` kind, version 1: a target ref, title,
+  description, summary, site, images, media type, notes (each with its
+  time), related refs, a correlation, provenance, and a count of distinct
+  saves with their ids and times. Filter fields `target_ref`,
+  `media_type`, `saved_by`, `save_count`; a `points_to` edge to any kind,
+  inverse `bookmarked_by`. `ID` derives a stable object id from a
+  namespace and the normalized target (with an optional seed), and `Merge`
+  applies a save: counted once per save id, the newest save wins conflicts,
+  empty fields are filled, notes and refs are merged, and a changed
+  description or summary is reported for the writer to merge.
+
 ## v0.4.0 — 2026-12-03
 
 ### Added
