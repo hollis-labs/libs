@@ -4,6 +4,8 @@ This module is versioned independently with `core/contracts/vX.Y.Z` tags.
 
 ## Unreleased
 
+## v0.5.0 — 2026-12-04
+
 ### Added
 
 - `ref`: `Ref`, a `<scheme>:<rest>` pointer to a web page or to a thing in
