@@ -188,6 +188,11 @@ func (b Bookmark) Validate() error {
 }
 
 func (b Bookmark) checkRefs() error {
+	for i, s := range b.Saves {
+		if strings.Contains(s.ID, MergedSuffix) {
+			return fmt.Errorf("saves[%d].id: may not contain %q", i, MergedSuffix)
+		}
+	}
 	if _, err := ref.Parse(b.TargetRef); err != nil {
 		return fmt.Errorf("target_ref: %w", err)
 	}
@@ -286,10 +291,15 @@ type Result struct {
 }
 
 // MergedSuffix marks the stamp of a value a writer merged (SetMerged): the
-// stamp of the newest save it took in, with this suffix on the save id, so the
-// saves it took in (a rerun of one, a late enrichment) never win the field
-// back; only a newer save does.
+// stamp of the newest save it took in, with this suffix on the save id. A
+// merged value is replaced only by a save strictly newer in time than that
+// stamp: the saves it took in (a rerun of one, a late enrichment) and saves
+// of the same time never win it back. Save ids may not contain it.
 const MergedSuffix = "+merged"
+
+// MaxSaveID is the longest save id, in bytes: a stamp (at most 255) is a save
+// id with MergedSuffix.
+const MaxSaveID = 255 - len(MergedSuffix)
 
 // SetMerged sets field ("description" or "summary") to a merged text written
 // by the writer (two saves' texts merged into one). The field keeps the time
@@ -346,6 +356,10 @@ func Merge(b Bookmark, in Incoming, target ref.Ref) (Bookmark, Result, error) {
 		return b, res, fmt.Errorf("%w: target: %v", ErrSave, err)
 	case strings.TrimSpace(in.SaveID) == "":
 		return b, res, fmt.Errorf("%w: a save id is required", ErrSave)
+	case len(strings.TrimSpace(in.SaveID)) > MaxSaveID:
+		return b, res, fmt.Errorf("%w: a save id longer than %d bytes", ErrSave, MaxSaveID)
+	case strings.Contains(in.SaveID, MergedSuffix):
+		return b, res, fmt.Errorf("%w: a save id may not contain %q", ErrSave, MergedSuffix)
 	case in.At.IsZero():
 		return b, res, fmt.Errorf("%w: a save time is required", ErrSave)
 	case b.TargetRef != "" && b.TargetRef != string(t):
@@ -415,6 +429,10 @@ func Merge(b Bookmark, in Incoming, target ref.Ref) (Bookmark, Result, error) {
 		cur, has := b.Stamps[key]
 		if !has {
 			return false, true
+		}
+		if strings.HasSuffix(cur.Save, MergedSuffix) {
+			// A merged value: only a strictly newer save replaces it.
+			return true, cmpTime(st.At, cur.At) > 0
 		}
 		if cur.Save == st.Save {
 			return false, true // the save that set it, read again

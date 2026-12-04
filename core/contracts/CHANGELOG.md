@@ -27,7 +27,11 @@ This module is versioned independently with `core/contracts/vX.Y.Z` tags.
   with its time), related refs, a correlation, provenance, a count of
   distinct saves with their ids and times (and up to 1000 sorted digests of
   trimmed ones), and per-field stamps (`SetMerged` stamps a merged text so
-  only a newer save replaces it). Filter fields `target_ref`, `media_type`, `saved_by`,
+  only a save strictly newer in time replaces it; save ids are at most 248
+  bytes and may not contain `+merged`). Replays are recognized exactly for
+  the newest 1200 saves; past that, a save dated older than every save kept
+  is taken for a replay and not counted (`save_count` can undercount
+  backdated saves of a bookmark saved more than 1200 times). Filter fields `target_ref`, `media_type`, `saved_by`,
   `save_count`; a `points_to` edge to any kind, inverse `bookmarked_by`.
   `ID` derives a stable object id from the kind, `ref.NormalizationVersion`,
   a namespace and the normalized target (with an optional seed; fields

@@ -25,7 +25,7 @@
         "additionalProperties": false,
         "required": ["id", "at"],
         "properties": {
-          "id": { "type": "string", "minLength": 1, "maxLength": 255 },
+          "id": { "type": "string", "minLength": 1, "maxLength": 248, "not": { "pattern": "\\+merged" } },
           "at": { "type": "string", "format": "date-time" },
           "by": { "type": "string", "maxLength": 255 }
         }
@@ -48,7 +48,7 @@
           "text": { "type": "string", "minLength": 1, "maxLength": 16384 },
           "at": { "type": "string", "format": "date-time" },
           "by": { "type": "string", "maxLength": 255 },
-          "save": { "type": "string", "maxLength": 255 }
+          "save": { "type": "string", "maxLength": 248, "not": { "pattern": "\\+merged" } }
         }
       }
     },

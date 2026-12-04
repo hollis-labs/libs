@@ -22,7 +22,7 @@ func TestParse(t *testing.T) {
 		"", "example.com/post", "no scheme", "1x:abc", "x:", "https://", "https:///path", "https://u:p@example.com/",
 		"tracker.task:has space", "a:\x00", "https://example.com/" + strings.Repeat("a", ref.MaxLen),
 		`C:\data\file.txt`, "c:/data/file", `https://example.com/a\b`, "localhost:8080", "localhost:8080/x",
-		"example.com:8080/path", "https://example.com:99999999/", "https://example.com/%zz", "https://example.com:99999/",
+		"example.com:8080/path", "https://example.com:99999999/", "https://example.com/%zz", "https://example.com:99999/", "https://example.com:0/", "https://example.com:000/",
 		"http://[fe80::1%25en0]/x", "https://a\u00adb\u200d.example/",
 	} {
 		if _, err := ref.Parse(bad); !errors.Is(err, ref.ErrInvalid) {

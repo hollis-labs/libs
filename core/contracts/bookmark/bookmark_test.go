@@ -19,7 +19,7 @@ import (
 
 // The bookmark/1 definition hash. A published version never changes, so a
 // change here needs a new Version.
-const wantHash = "9a4bc2efaebf0bd2208dae45397b3bc88d8468534302878461286d717fb533af"
+const wantHash = "130cc49a223d8fc6f5509d84732fab4e4ed74d7dd257e9adc67bfcfe0155ae51"
 
 func TestDefinitionHash(t *testing.T) {
 	if got := bookmark.Kind.Hash(); got != wantHash {
@@ -323,5 +323,39 @@ func TestMergeRandomOrders(t *testing.T) {
 		} else if string(raw) != string(first) {
 			t.Fatalf("order %v gives another document:\n%s\n%s", order, first, raw)
 		}
+	}
+}
+
+// The merged suffix cannot be forged, save ids fit a merged stamp, and saves of the same time
+// as the merged value never replace it.
+func TestSetMergedEdges(t *testing.T) {
+	for _, id := range []string{"s2+merged", "x+merged+y", strings.Repeat("s", bookmark.MaxSaveID+1)} {
+		if _, _, err := bookmark.Merge(bookmark.Bookmark{}, bookmark.Incoming{SaveID: id, At: t0}, "https://example.com/post"); !errors.Is(err, bookmark.ErrSave) {
+			t.Errorf("save id %q: %v", id, err)
+		}
+	}
+	if err := (bookmark.Bookmark{TargetRef: "https://example.com", SaveCount: 1,
+		Saves: []bookmark.Save{{ID: "a+merged", At: "2026-12-04T10:00:00Z"}}}).Validate(); err == nil {
+		t.Error("a forged save id validated")
+	}
+	long := strings.Repeat("s", bookmark.MaxSaveID)
+	b, _ := merge(t, bookmark.Bookmark{}, bookmark.Incoming{SaveID: long, At: t0, Description: "A"})
+	b, _ = merge(t, b, bookmark.Incoming{SaveID: "s2", At: t0.Add(time.Hour), Description: "B"})
+	b2, _ := merge(t, bookmark.Bookmark{}, bookmark.Incoming{SaveID: "a", At: t0, Description: "A"})
+	b2, _ = merge(t, b2, bookmark.Incoming{SaveID: long, At: t0.Add(time.Hour), Description: "B"})
+	if err := b2.SetMerged("description", "M"); err != nil || b2.Validate() != nil {
+		t.Fatalf("a longest save id with the suffix: %v %v", err, b2.Validate())
+	}
+	if err := b.SetMerged("description", "Merged"); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"s3", "s2a", "s2-", "s2", "a"} {
+		got, r := merge(t, b, bookmark.Incoming{SaveID: id, At: t0.Add(time.Hour), Description: "same time " + id})
+		if got.Description != "Merged" || r.DescriptionChanged {
+			t.Fatalf("an equal-time save %s replaced the merged value: %q", id, got.Description)
+		}
+	}
+	if got, _ := merge(t, b, bookmark.Incoming{SaveID: "s0", At: t0.Add(time.Hour + time.Nanosecond), Description: "newer"}); got.Description != "newer" {
+		t.Fatalf("a strictly newer save: %q", got.Description)
 	}
 }

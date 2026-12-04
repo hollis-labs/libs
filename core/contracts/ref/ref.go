@@ -119,7 +119,7 @@ func check(s string) error {
 		if u.User != nil {
 			return fmt.Errorf("%w: credentials in a URL", ErrInvalid)
 		}
-		if p := u.Port(); p != "" && (!portRe.MatchString(p) || atoi(p) > 65535) {
+		if p := u.Port(); p != "" && (!portRe.MatchString(p) || atoi(p) < 1 || atoi(p) > 65535) {
 			return fmt.Errorf("%w: a bad port", ErrInvalid)
 		}
 	}
