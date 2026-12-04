@@ -44,8 +44,11 @@ const (
 	MaxSaves = 200
 	MaxNotes = 200
 	MaxRefs  = 256
-	// MaxTrimmedSaves bounds the digests of saves trimmed from Saves.
-	MaxTrimmedSaves = 10000
+	// MaxTrimmedSaves bounds the digests of saves trimmed from Saves (16
+	// bytes each in every revision): replays are recognized exactly for the
+	// newest MaxSaves + MaxTrimmedSaves saves; past that, a save older than
+	// every one kept is taken for a replay.
+	MaxTrimmedSaves = 1000
 	// Limits of the text fields (characters).
 	MaxTitle       = 512
 	MaxDescription = 4096
@@ -115,6 +118,8 @@ type Note struct {
 	Text string `json:"text"`
 	At   string `json:"at"`
 	By   string `json:"by,omitempty"`
+	// Save is the save that brought the note (ties on At break on it).
+	Save string `json:"save,omitempty"`
 }
 
 // Provenance is where the newest save came from.
@@ -280,6 +285,45 @@ type Result struct {
 	PreviousDescription, PreviousSummary string
 }
 
+// MergedSuffix marks the stamp of a value a writer merged (SetMerged): the
+// stamp of the newest save it took in, with this suffix on the save id, so the
+// saves it took in (a rerun of one, a late enrichment) never win the field
+// back; only a newer save does.
+const MergedSuffix = "+merged"
+
+// SetMerged sets field ("description" or "summary") to a merged text written
+// by the writer (two saves' texts merged into one). The field keeps the time
+// of its current stamp and is stamped as merged, so only a save newer than
+// the ones merged replaces it.
+func (b *Bookmark) SetMerged(field, text string) error {
+	var dst *string
+	switch field {
+	case "description":
+		dst = &b.Description
+	case "summary":
+		dst = &b.Summary
+	default:
+		return fmt.Errorf("%w: %s is not a merged field", ErrSave, field)
+	}
+	text = cut(strings.TrimSpace(text), MaxDescription)
+	if text == "" {
+		return fmt.Errorf("%w: an empty merged text", ErrSave)
+	}
+	stamps := make(map[string]Stamp, len(b.Stamps)+1)
+	for k, v := range b.Stamps {
+		stamps[k] = v
+	}
+	cur := stamps[field]
+	if !strings.HasSuffix(cur.Save, MergedSuffix) {
+		cur.Save += MergedSuffix
+	}
+	if cur.At == "" {
+		cur.At = b.LastSavedAt
+	}
+	stamps[field], b.Stamps, *dst = cur, stamps, text
+	return nil
+}
+
 // ErrSave is wrapped by Merge's errors: the save cannot be applied.
 var ErrSave = errors.New("bookmark: invalid save")
 
@@ -352,6 +396,9 @@ func Merge(b Bookmark, in Incoming, target ref.Ref) (Bookmark, Result, error) {
 				b.TrimmedSaves = append(b.TrimmedSaves, SaveDigest(s.ID))
 			}
 			b.Saves = b.Saves[n:]
+			// Sorted, so the document does not depend on arrival order; past the cap the
+			// smallest digests go.
+			slices.Sort(b.TrimmedSaves)
 			if m := len(b.TrimmedSaves) - MaxTrimmedSaves; m > 0 {
 				b.TrimmedSaves = b.TrimmedSaves[m:]
 			}
@@ -370,7 +417,7 @@ func Merge(b Bookmark, in Incoming, target ref.Ref) (Bookmark, Result, error) {
 			return false, true
 		}
 		if cur.Save == st.Save {
-			return false, true
+			return false, true // the save that set it, read again
 		}
 		return true, newer(st, cur)
 	}
@@ -394,8 +441,8 @@ func Merge(b Bookmark, in Incoming, target ref.Ref) (Bookmark, Result, error) {
 	}
 	set("title", &b.Title, in.Title, MaxTitle)
 	set("site", &b.Site, in.Site, 255)
-	set("image_url", &b.ImageURL, in.ImageURL, 2048)
-	set("favicon_url", &b.FaviconURL, in.FaviconURL, 2048)
+	set("image_url", &b.ImageURL, webOnly(in.ImageURL), 2048)
+	set("favicon_url", &b.FaviconURL, webOnly(in.FaviconURL), 2048)
 	set("media_type", &b.MediaType, in.MediaType, 64)
 	set("saved_by", &b.SavedBy, in.By, 255)
 	prevD, prevS := b.Description, b.Summary
@@ -414,13 +461,17 @@ func Merge(b Bookmark, in Incoming, target ref.Ref) (Bookmark, Result, error) {
 	if p := in.Provenance; p != nil && *p != (Provenance{}) {
 		if _, ok := wins("provenance"); ok {
 			c := *p
+			c.PageURL = webOnly(c.PageURL)
 			b.Provenance, b.Stamps["provenance"] = &c, st
 		}
 	}
 	if n := cut(strings.TrimSpace(in.Note), MaxNote); n != "" {
-		b.Notes = append(b.Notes, Note{Text: n, At: at, By: in.By})
+		b.Notes = append(b.Notes, Note{Text: n, At: at, By: in.By, Save: st.Save})
 		slices.SortStableFunc(b.Notes, func(x, y Note) int {
 			if c := cmpTime(x.At, y.At); c != 0 {
+				return c
+			}
+			if c := strings.Compare(x.Save, y.Save); c != 0 {
 				return c
 			}
 			return strings.Compare(x.Text, y.Text)
@@ -449,6 +500,20 @@ func Merge(b Bookmark, in Incoming, target ref.Ref) (Bookmark, Result, error) {
 		b.Refs = b.Refs[:MaxRefs]
 	}
 	return b, res, nil
+}
+
+// webOnly is s when it is an http(s) ref (the schema's image, favicon and page
+// URLs), else "": a bad URL is dropped, never failing the save.
+func webOnly(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	r, err := ref.Parse(s)
+	if err != nil || !r.IsWeb() || len(s) > 2048 {
+		return ""
+	}
+	return s
 }
 
 // cut shortens s to at most n characters.

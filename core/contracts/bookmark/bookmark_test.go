@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,7 +19,7 @@ import (
 
 // The bookmark/1 definition hash. A published version never changes, so a
 // change here needs a new Version.
-const wantHash = "e60d984f26154118f8ead4f5e73ae8ae757764e246d2fec47a5156c49704b7a0"
+const wantHash = "9a4bc2efaebf0bd2208dae45397b3bc88d8468534302878461286d717fb533af"
 
 func TestDefinitionHash(t *testing.T) {
 	if got := bookmark.Kind.Hash(); got != wantHash {
@@ -227,7 +229,7 @@ func TestMergeLongHistory(t *testing.T) {
 	for i := range 250 {
 		b, _ = merge(t, b, bookmark.Incoming{SaveID: fmt.Sprintf("s%03d", i), At: t0.Add(time.Duration(i) * time.Minute)})
 	}
-	if b.SaveCount != 250 || len(b.Saves) != bookmark.MaxSaves || len(b.TrimmedSaves) != 50 {
+	if b.SaveCount != 250 || len(b.Saves) != bookmark.MaxSaves || len(b.TrimmedSaves) != 50 || !slices.IsSorted(b.TrimmedSaves) {
 		t.Fatalf("history: %d saves kept, %d trimmed", len(b.Saves), len(b.TrimmedSaves))
 	}
 	for _, replay := range []string{"s000", "s049", "s050", "s249"} {
@@ -241,5 +243,85 @@ func TestMergeLongHistory(t *testing.T) {
 	}
 	if _, r := merge(t, old, bookmark.Incoming{SaveID: "import-1", At: t0.Add(-24 * time.Hour)}); r.Counted {
 		t.Fatal("a backdated save counted twice")
+	}
+}
+
+// A merged text is kept against the saves it took in (a rerun, a late enrichment); a newer
+// save replaces it.
+func TestSetMerged(t *testing.T) {
+	b, _ := merge(t, bookmark.Bookmark{}, bookmark.Incoming{SaveID: "A", At: t0, Description: "Desc A"})
+	b, r := merge(t, b, bookmark.Incoming{SaveID: "B", At: t0.Add(time.Hour), Description: "Desc B"})
+	if !r.DescriptionChanged {
+		t.Fatal("no change reported")
+	}
+	if err := b.SetMerged("description", "Merged: Desc A / Desc B"); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for _, again := range []bookmark.Incoming{
+		{SaveID: "B", At: t0.Add(time.Hour), Description: "Desc B"},
+		{SaveID: "A", At: t0, Description: "Desc A"},
+		{SaveID: "B", At: t0.Add(time.Hour), Description: "Desc B", Summary: "late"},
+	} {
+		got, r := merge(t, b, again)
+		if got.Description != "Merged: Desc A / Desc B" || r.DescriptionChanged || r.Counted {
+			t.Fatalf("%s again: %q %+v", again.SaveID, got.Description, r)
+		}
+	}
+	c, r := merge(t, b, bookmark.Incoming{SaveID: "C", At: t0.Add(2 * time.Hour), Description: "Desc C"})
+	if c.Description != "Desc C" || !r.DescriptionChanged || r.PreviousDescription != "Merged: Desc A / Desc B" {
+		t.Fatalf("a newer save: %q %+v", c.Description, r)
+	}
+	if err := b.SetMerged("note", "x"); err == nil {
+		t.Fatal("SetMerged on a field that is not merged")
+	}
+}
+
+// Bad image, favicon and page URLs are dropped, never failing the save.
+func TestMergeDropsBadURLs(t *testing.T) {
+	b, _ := merge(t, bookmark.Bookmark{}, bookmark.Incoming{SaveID: "s", At: t0, ImageURL: "javascript:alert(1)",
+		FaviconURL: "tracker.task:1", Provenance: &bookmark.Provenance{SourceApp: "x", PageURL: "data:text/html,x"}})
+	if b.ImageURL != "" || b.FaviconURL != "" || b.Provenance.PageURL != "" || b.Provenance.SourceApp != "x" {
+		t.Fatalf("%+v %+v", b, b.Provenance)
+	}
+}
+
+// The same note text at the same time from two saves: the save id decides, in any order.
+func TestMergeNoteTies(t *testing.T) {
+	x := bookmark.Incoming{SaveID: "x", At: t0, By: "app-x", Note: "same"}
+	y := bookmark.Incoming{SaveID: "y", At: t0, By: "app-y", Note: "same"}
+	a, _ := merge(t, bookmark.Bookmark{}, x)
+	a, _ = merge(t, a, y)
+	b, _ := merge(t, bookmark.Bookmark{}, y)
+	b, _ = merge(t, b, x)
+	if !reflect.DeepEqual(a, b) || len(a.Notes) != 1 || a.Notes[0].By != "app-y" {
+		t.Fatalf("note ties: %+v / %+v", a.Notes, b.Notes)
+	}
+}
+
+// Randomized: any order of the same saves gives the same document.
+func TestMergeRandomOrders(t *testing.T) {
+	var saves []bookmark.Incoming
+	for i := range 12 {
+		saves = append(saves, bookmark.Incoming{SaveID: fmt.Sprintf("s%02d", i), At: t0.Add(time.Duration(i%4) * time.Hour),
+			By: fmt.Sprintf("by%d", i%3), Title: fmt.Sprintf("T%d", i%5), Description: fmt.Sprintf("D%d", i%2), Note: fmt.Sprintf("n%d", i%3),
+			Refs: []string{fmt.Sprintf("git:r%d", i%4)}, Correlation: objects.Correlation{Task: fmt.Sprintf("t%d", i%3)}})
+	}
+	rng := rand.New(rand.NewPCG(1, 2))
+	var first []byte
+	for i := range 300 {
+		order := rng.Perm(len(saves))
+		var b bookmark.Bookmark
+		for _, k := range order {
+			b, _ = merge(t, b, saves[k])
+		}
+		raw, _ := json.Marshal(b)
+		if i == 0 {
+			first = raw
+		} else if string(raw) != string(first) {
+			t.Fatalf("order %v gives another document:\n%s\n%s", order, first, raw)
+		}
 	}
 }

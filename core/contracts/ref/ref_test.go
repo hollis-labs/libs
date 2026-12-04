@@ -22,7 +22,8 @@ func TestParse(t *testing.T) {
 		"", "example.com/post", "no scheme", "1x:abc", "x:", "https://", "https:///path", "https://u:p@example.com/",
 		"tracker.task:has space", "a:\x00", "https://example.com/" + strings.Repeat("a", ref.MaxLen),
 		`C:\data\file.txt`, "c:/data/file", `https://example.com/a\b`, "localhost:8080", "localhost:8080/x",
-		"example.com:8080/path", "https://example.com:99999999/", "https://example.com/%zz",
+		"example.com:8080/path", "https://example.com:99999999/", "https://example.com/%zz", "https://example.com:99999/",
+		"http://[fe80::1%25en0]/x", "https://a\u00adb\u200d.example/",
 	} {
 		if _, err := ref.Parse(bad); !errors.Is(err, ref.ErrInvalid) {
 			t.Errorf("%q: accepted (%v)", bad, err)
@@ -58,6 +59,11 @@ func TestNormalize(t *testing.T) {
 		"https://app.example/#/item/1":  "https://app.example/#/item/1",
 		"https://app.example/#!/item/2": "https://app.example/#!/item/2",
 		"https://app.example/#section":  "https://app.example/",
+		// A repeated key keeps the order of its values; ports read as numbers.
+		"https://x.com/p?b=2&a=z&a=y": "https://x.com/p?a=z&a=y&b=2",
+		"https://x.com:0443/p":        "https://x.com/p",
+		"http://x.com:080/p":          "http://x.com/p",
+		"https://x.com:08443/p":       "https://x.com:8443/p",
 	} {
 		got, err := ref.Normalize(in)
 		if err != nil || string(got) != want {
@@ -101,6 +107,18 @@ func TestNormalize(t *testing.T) {
 	}
 	if r := ref.Ref("https://example.com/x"); !r.IsWeb() || r.Scheme() != "https" || ref.Ref("tracker.task:1").IsWeb() {
 		t.Fatal("IsWeb/Scheme")
+	}
+}
+
+func TestParseMessages(t *testing.T) {
+	for in, want := range map[string]string{
+		"https://ex.com/%":   "percent-encoding",
+		"https://ex.com/%zz": "percent-encoding",
+		"https:///x":         "needs a host",
+	} {
+		if _, err := ref.Parse(in); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: %v (want %q)", in, err, want)
+		}
 	}
 }
 

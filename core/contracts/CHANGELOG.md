@@ -17,14 +17,17 @@ This module is versioned independently with `core/contracts/vX.Y.Z` tags.
   host (IDNA ASCII form, trailing dot dropped, IPv6 kept in brackets), drops
   default ports, fragments (except single-page routes `#/...`, `#!...`) and
   tracking parameters (`TrackingParams`), normalizes percent-encoding and dot
-  segments, and sorts the query, split by hand so pairs that do not decode
-  are kept. Other refs keep their rest as is: `git:owner/repo` and an https
+  segments, reads ports as numbers (`0443` is the default), and sorts the
+  query by key (repeated keys keep their order), split by hand so pairs that
+  do not decode are kept. Ports over 65535, IPv6 zone ids and non-ASCII hosts
+  that are not valid internationalized names are refused. Other refs keep their rest as is: `git:owner/repo` and an https
   URL of the same repository are different identities.
 - `bookmark`: the `bookmark` kind, version 1: a target ref, title,
   description, summary, site, images (http(s) only), media type, notes (each
   with its time), related refs, a correlation, provenance, a count of
-  distinct saves with their ids and times (and digests of trimmed ones), and
-  per-field stamps. Filter fields `target_ref`, `media_type`, `saved_by`,
+  distinct saves with their ids and times (and up to 1000 sorted digests of
+  trimmed ones), and per-field stamps (`SetMerged` stamps a merged text so
+  only a newer save replaces it). Filter fields `target_ref`, `media_type`, `saved_by`,
   `save_count`; a `points_to` edge to any kind, inverse `bookmarked_by`.
   `ID` derives a stable object id from the kind, `ref.NormalizationVersion`,
   a namespace and the normalized target (with an optional seed; fields

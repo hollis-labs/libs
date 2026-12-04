@@ -22,6 +22,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -97,13 +98,28 @@ func check(s string) error {
 	}
 	if web(lower) {
 		u, err := url.Parse(s)
-		if err != nil || u.Host == "" || u.Hostname() == "" {
+		var esc url.EscapeError
+		if errors.As(err, &esc) {
+			return fmt.Errorf("%w: invalid percent-encoding (%q)", ErrInvalid, string(esc))
+		}
+		if err != nil {
+			return fmt.Errorf("%w: not a URL: %v", ErrInvalid, err)
+		}
+		if u.Host == "" || u.Hostname() == "" {
 			return fmt.Errorf("%w: an %s ref needs a host", ErrInvalid, lower)
+		}
+		if strings.Contains(u.Hostname(), "%") {
+			return fmt.Errorf("%w: an IPv6 zone id is local to a machine, not a ref", ErrInvalid)
+		}
+		if h := u.Hostname(); !isASCII(h) {
+			if _, err := idna.Lookup.ToASCII(strings.ToLower(h)); err != nil {
+				return fmt.Errorf("%w: a host that is not a valid internationalized name", ErrInvalid)
+			}
 		}
 		if u.User != nil {
 			return fmt.Errorf("%w: credentials in a URL", ErrInvalid)
 		}
-		if p := u.Port(); p != "" && !portRe.MatchString(p) {
+		if p := u.Port(); p != "" && (!portRe.MatchString(p) || atoi(p) > 65535) {
 			return fmt.Errorf("%w: a bad port", ErrInvalid)
 		}
 	}
@@ -169,7 +185,10 @@ func Normalize(s string) (Ref, error) {
 //   - dot segments resolved; an empty path is "/";
 //   - the query split on '&' by hand (pairs that do not decode are kept as
 //     written, never dropped), empty pairs and tracking parameters dropped,
-//     the rest sorted; an empty query dropped with its '?';
+//     the rest sorted by key (the values of a repeated key keep their order);
+//     an empty query dropped with its '?';
+//   - a port written with leading zeros read as its number (0443 is the
+//     default port of https);
 //   - the fragment dropped, unless it starts with "/" or "!" (a route of a
 //     single-page application: "#/item/1").
 func (r Ref) Normalize() Ref {
@@ -193,8 +212,10 @@ func (r Ref) Normalize() Ref {
 	if strings.Contains(host, ":") {
 		host = "[" + host + "]"
 	}
-	if port := u.Port(); port != "" && !(scheme == "http" && port == "80") && !(scheme == "https" && port == "443") {
-		host += ":" + port
+	if p := u.Port(); p != "" {
+		if port := atoi(p); !(scheme == "http" && port == 80) && !(scheme == "https" && port == 443) {
+			host += ":" + strconv.Itoa(port) // 0443 is 443
+		}
 	}
 	path := removeDotSegments(pctNormalize(u.EscapedPath()))
 	if path == "" {
@@ -224,8 +245,30 @@ func normalizeQuery(raw string) string {
 		}
 		pairs = append(pairs, pctNormalize(p))
 	}
-	slices.Sort(pairs)
+	// Sorted by key only: the values of a repeated key keep their order.
+	slices.SortStableFunc(pairs, func(a, b string) int {
+		ka, _, _ := strings.Cut(a, "=")
+		kb, _, _ := strings.Cut(b, "=")
+		return strings.Compare(ka, kb)
+	})
 	return strings.Join(pairs, "&")
+}
+
+func atoi(s string) int {
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return -1
+	}
+	return n
+}
+
+func isASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			return false
+		}
+	}
+	return true
 }
 
 func dropParam(k string) bool {
