@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "bookmark, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["target_ref", "save_count"],
+  "properties": {
+    "target_ref": { "$ref": "#/$defs/ref" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 512 },
+    "description": { "type": "string", "maxLength": 4096 },
+    "summary": { "type": "string", "maxLength": 4096 },
+    "site": { "type": "string", "maxLength": 255 },
+    "image_url": { "$ref": "#/$defs/web" },
+    "favicon_url": { "$ref": "#/$defs/web" },
+    "media_type": { "$ref": "#/$defs/slug" },
+    "saved_by": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "save_count": { "type": "integer", "minimum": 1 },
+    "first_saved_at": { "type": "string", "format": "date-time" },
+    "last_saved_at": { "type": "string", "format": "date-time" },
+    "saves": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "at"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1, "maxLength": 248, "not": { "pattern": "\\+merged" } },
+          "at": { "type": "string", "format": "date-time" },
+          "by": { "type": "string", "maxLength": 255 }
+        }
+      }
+    },
+    "trimmed_saves": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": { "type": "string", "pattern": "^[0-9a-f]{16}$" }
+    },
+    "note": { "type": "string", "maxLength": 16384 },
+    "notes": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text", "at"],
+        "properties": {
+          "text": { "type": "string", "minLength": 1, "maxLength": 16384 },
+          "at": { "type": "string", "format": "date-time" },
+          "by": { "type": "string", "maxLength": 255 },
+          "save": { "type": "string", "maxLength": 248, "not": { "pattern": "\\+merged" } }
+        }
+      }
+    },
+    "refs": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/ref" } },
+    "correlation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "project": { "$ref": "#/$defs/id" },
+        "task": { "$ref": "#/$defs/id" },
+        "session": { "$ref": "#/$defs/id" },
+        "agent": { "$ref": "#/$defs/id" },
+        "run": { "$ref": "#/$defs/id" },
+        "trace": { "$ref": "#/$defs/id" },
+        "workstream": { "$ref": "#/$defs/id" }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source_app": { "type": "string", "maxLength": 255 },
+        "window_title": { "type": "string", "maxLength": 2048 },
+        "page_url": { "$ref": "#/$defs/web" },
+        "origin": { "type": "string", "maxLength": 255 }
+      }
+    },
+    "stamps": {
+      "type": "object",
+      "propertyNames": {
+        "enum": ["title", "description", "summary", "site", "image_url", "favicon_url", "media_type", "saved_by", "provenance",
+          "correlation.project", "correlation.task", "correlation.session", "correlation.agent", "correlation.run",
+          "correlation.trace", "correlation.workstream"]
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["at", "save"],
+        "properties": {
+          "at": { "type": "string", "format": "date-time" },
+          "save": { "type": "string", "minLength": 1, "maxLength": 255 }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "ref": {
+      "type": "string", "minLength": 4, "maxLength": 2048,
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]{1,63}:[^\\s\\x00-\\x1f\\x7f\\\\]+$",
+      "not": { "anyOf": [
+        { "pattern": "^[A-Za-z][A-Za-z0-9+.-]*://[^/?#]*@" },
+        { "pattern": "^([Jj][Aa][Vv][Aa][Ss][Cc][Rr][Ii][Pp][Tt]|[Vv][Bb][Ss][Cc][Rr][Ii][Pp][Tt]|[Dd][Aa][Tt][Aa]|[Aa][Bb][Oo][Uu][Tt]|[Bb][Ll][Oo][Bb]):" }
+      ] }
+    },
+    "web": {
+      "type": "string", "maxLength": 2048,
+      "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^\\s\\x00-\\x1f\\x7f\\\\/?#@]+([/?#][^\\s\\x00-\\x1f\\x7f\\\\]*)?$"
+    },
+    "slug": { "type": "string", "maxLength": 64, "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+    "id": { "type": "string", "minLength": 1, "maxLength": 255 }
+  }
+}

@@ -4,6 +4,45 @@ This module is versioned independently with `core/contracts/vX.Y.Z` tags.
 
 ## Unreleased
 
+### Added
+
+- `ref`: `Ref`, a `<scheme>:<rest>` pointer to a web page or to a thing in
+  any system (the scheme set is open). `Parse` checks the shape: a scheme of
+  at least two characters, a non-empty rest, no whitespace, control
+  characters or backslashes, no credentials and a host on web refs; it
+  refuses the schemes that carry code or content (`javascript`, `vbscript`,
+  `data`, `about`, `blob`) and host-and-port input (`localhost:8080`,
+  `example.com:8080/path`). `Normalize` (rules versioned as
+  `NormalizationVersion` 1) lowercases the scheme and, for web refs, the
+  host (IDNA ASCII form, trailing dot dropped, IPv6 kept in brackets), drops
+  default ports, fragments (except single-page routes `#/...`, `#!...`) and
+  tracking parameters (`TrackingParams`), normalizes percent-encoding and dot
+  segments, reads ports as numbers (`0443` is the default), and sorts the
+  query by key (repeated keys keep their order), split by hand so pairs that
+  do not decode are kept. Ports over 65535, IPv6 zone ids and non-ASCII hosts
+  that are not valid internationalized names are refused. Other refs keep their rest as is: `git:owner/repo` and an https
+  URL of the same repository are different identities.
+- `bookmark`: the `bookmark` kind, version 1: a target ref, title,
+  description, summary, site, images (http(s) only), media type, notes (each
+  with its time), related refs, a correlation, provenance, a count of
+  distinct saves with their ids and times (and up to 1000 sorted digests of
+  trimmed ones), and per-field stamps (`SetMerged` stamps a merged text so
+  only a save strictly newer in time replaces it; save ids are at most 248
+  bytes and may not contain `+merged`). Replays are recognized exactly for
+  the newest 1200 saves; past that, a save dated older than every save kept
+  is taken for a replay and not counted (`save_count` can undercount
+  backdated saves of a bookmark saved more than 1200 times). Filter fields `target_ref`, `media_type`, `saved_by`,
+  `save_count`; a `points_to` edge to any kind, inverse `bookmarked_by`.
+  `ID` derives a stable object id from the kind, `ref.NormalizationVersion`,
+  a namespace and the normalized target (with an optional seed; fields
+  length-prefixed; an invalid target is an error). `Merge` applies a save
+  (a save id and a time required): counted once per save id (a known save
+  still applies its fields); every single value is the newest save's by
+  time, then save id, so the order saves arrive in does not matter; notes
+  and refs merged; text cut to the limits of the schema; a changed
+  description or summary reported for the writer to merge. `DisplayTitle`
+  falls back to the target.
+
 ## v0.4.0 — 2026-12-03
 
 ### Added
