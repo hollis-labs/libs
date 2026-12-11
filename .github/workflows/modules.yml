@@ -23,7 +23,7 @@ concurrency:
 jobs:
   plan:
     name: plan
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, build]
     outputs:
       modules: ${{ steps.plan.outputs.modules }}
     steps:

@@ -30,7 +30,7 @@ jobs:
 
   ts:
     name: ts · typecheck · build · test · pack
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, build]
     defaults:
       run:
         working-directory: mcp/plugin-mcp/plugin-sdk/ts
@@ -71,7 +71,7 @@ jobs:
 
   ts-node22:
     name: ts · Node 22 · typecheck · build · test · pack
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, build]
     defaults:
       run:
         working-directory: mcp/plugin-mcp/plugin-sdk/ts
@@ -104,7 +104,7 @@ jobs:
 
   ts-deno:
     name: deno · stdio acceptance · transcript replay
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, build]
     defaults:
       run:
         working-directory: mcp/plugin-mcp/plugin-sdk/ts
@@ -141,7 +141,7 @@ jobs:
 
   sdk-go-child:
     name: SDK Go child replay
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, build]
     env:
       GOMAXPROCS: "4"
       GOFLAGS: "-p=2"
@@ -168,7 +168,7 @@ jobs:
 
   vulnerability:
     name: module vulnerability check
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, build]
     env:
       GOWORK: "off"
     defaults:
@@ -184,7 +184,7 @@ jobs:
 
   host-interop:
     name: host pinned negotiated child
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, build]
     env:
       GOMAXPROCS: "4"
       GOFLAGS: "-p=2"

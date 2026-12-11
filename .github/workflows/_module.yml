@@ -36,7 +36,7 @@ permissions:
 jobs:
   check:
     name: ${{ inputs.module }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, build]
     env:
       # Never let a go.work leak in: every module builds on its own.
       GOWORK: "off"
