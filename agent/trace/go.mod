@@ -1,6 +1,6 @@
 module github.com/hollis-labs/libs/agent/trace
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/hollis-labs/libs/harness/core v0.16.0

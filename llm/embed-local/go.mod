@@ -1,6 +1,6 @@
 module github.com/hollis-labs/libs/llm/embed-local
 
-go 1.27.0
+go 1.26.12
 
 require (
 	github.com/hollis-labs/libs/core/util v0.11.0

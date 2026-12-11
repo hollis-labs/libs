@@ -1,6 +1,6 @@
 module github.com/hollis-labs/libs/security/webauthn
 
-go 1.26.9
+go 1.26.12
 
 require (
 	github.com/fxamacker/cbor/v2 v2.9.4

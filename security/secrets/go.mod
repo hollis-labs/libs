@@ -1,6 +1,6 @@
 module github.com/hollis-labs/libs/security/secrets
 
-go 1.26.6
+go 1.26.12
 
 require github.com/zalando/go-keyring v0.2.8
 

@@ -1,6 +1,6 @@
 module github.com/hollis-labs/libs/agent/acp
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/hollis-labs/libs/agent/chat v0.4.0
