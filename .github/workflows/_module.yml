@@ -53,6 +53,7 @@ jobs:
           cache-dependency-path: |
             ${{ inputs.module }}/go.mod
             ${{ inputs.module }}/go.sum
+          cache: false   # self-hosted: the module cache persists on the builder
 
       # The approval-card executable client-flow test runs the bundled browser JS.
       - uses: actions/setup-node@v5

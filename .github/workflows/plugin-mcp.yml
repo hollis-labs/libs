@@ -40,8 +40,6 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
-          cache: npm
-          cache-dependency-path: mcp/plugin-mcp/plugin-sdk/ts/package-lock.json
 
       # `npm ci` runs plugin-registry's `prepare`, which builds dist/. That is
       # the same path a consumer's install takes, so a break in it is a break
@@ -81,8 +79,6 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
-          cache: npm
-          cache-dependency-path: mcp/plugin-mcp/plugin-sdk/ts/package-lock.json
 
       - name: install
         run: npm ci
@@ -115,8 +111,6 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
-          cache: npm
-          cache-dependency-path: mcp/plugin-mcp/plugin-sdk/ts/package-lock.json
 
       - uses: denoland/setup-deno@v2
         with:
@@ -154,6 +148,7 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: mcp/plugin-mcp/go.mod
+          cache: false   # self-hosted: the module cache persists on the builder
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
@@ -179,6 +174,7 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: mcp/plugin-mcp/go.mod
+          cache: false   # self-hosted: the module cache persists on the builder
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...
 
@@ -197,6 +193,7 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: mcp/plugin-mcp/go.mod
+          cache: false   # self-hosted: the module cache persists on the builder
       - uses: actions/setup-node@v4
         with:
           node-version: 22

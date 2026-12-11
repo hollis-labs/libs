@@ -59,6 +59,7 @@ jobs:
           cache-dependency-path: |
             core/util/go.mod
             core/util/go.sum
+          cache: false   # self-hosted: the module cache persists on the builder
       - name: format
         run: |
           unformatted="$(gofmt -l scheduler)"
