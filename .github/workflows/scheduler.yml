@@ -36,7 +36,7 @@ jobs:
             advisory: false
           - os: windows-latest
             advisory: true
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ startsWith(matrix.os, 'macos') && fromJSON('["self-hosted","mac"]') || fromJSON('["self-hosted","build"]') }}
     # Windows results stay visible while native Windows support is evaluated.
     continue-on-error: ${{ matrix.advisory }}
     timeout-minutes: 20
@@ -59,6 +59,7 @@ jobs:
           cache-dependency-path: |
             core/util/go.mod
             core/util/go.sum
+          cache: false   # self-hosted: the module cache persists on the builder
       - name: format
         run: |
           unformatted="$(gofmt -l scheduler)"

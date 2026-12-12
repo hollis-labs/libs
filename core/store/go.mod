@@ -1,6 +1,6 @@
 module github.com/hollis-labs/libs/core/store
 
-go 1.26.10
+go 1.26.12
 
 require (
 	github.com/hollis-labs/libs/core/panics v0.1.0
