@@ -77,15 +77,18 @@ jobs:
       - name: Start PostgreSQL
         if: ${{ inputs.postgres }}
         run: |
-          docker run -d --name pg -e POSTGRES_PASSWORD=test -p 127.0.0.1:5432:5432 postgres:17-alpine
+          # Shared builders: random local port, per-job container, self-stops after 30 min if cleanup never runs.
+          cid=$(docker run -d --rm --entrypoint timeout -e POSTGRES_PASSWORD=test -p 127.0.0.1::5432 postgres:17-alpine 1800 docker-entrypoint.sh postgres)
+          echo "LIBS_PG_CID=$cid" >> "$GITHUB_ENV"
+          port=$(docker port "$cid" 5432/tcp | head -1 | sed 's/.*://')
           for i in $(seq 1 60); do
-            docker exec pg pg_isready -U postgres -h 127.0.0.1 && break
+            docker exec "$cid" pg_isready -U postgres -h 127.0.0.1 && break
             sleep 1
           done
-          docker exec pg pg_isready -U postgres -h 127.0.0.1
-          echo "STREAMLOG_PG_DSN=host=127.0.0.1 port=5432 user=postgres password=test dbname=postgres sslmode=disable" >> "$GITHUB_ENV"
+          docker exec "$cid" pg_isready -U postgres -h 127.0.0.1
+          echo "STREAMLOG_PG_DSN=host=127.0.0.1 port=$port user=postgres password=test dbname=postgres sslmode=disable" >> "$GITHUB_ENV"
           # core/store: its harness fails (not skips) without a server when CI is set.
-          echo "GOSTORE_TEST_PG_DSN=host=127.0.0.1 port=5432 user=postgres password=test dbname=postgres sslmode=disable" >> "$GITHUB_ENV"
+          echo "GOSTORE_TEST_PG_DSN=host=127.0.0.1 port=$port user=postgres password=test dbname=postgres sslmode=disable" >> "$GITHUB_ENV"
 
       - name: gofmt
         run: |
@@ -111,3 +114,7 @@ jobs:
       - name: govulncheck
         if: ${{ inputs.govulncheck }}
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...
+
+      - name: Stop PostgreSQL
+        if: ${{ always() && inputs.postgres }}
+        run: docker rm -f "$LIBS_PG_CID" >/dev/null 2>&1 || true
