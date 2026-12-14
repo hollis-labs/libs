@@ -50,3 +50,7 @@ Optional `identity.tether` binds messaging separately from provider authenticati
 Use an existing `msg://agent/<instance>/<id>` URN or `auto` for host-managed
 registration and reuse. Empty disables it. Credentials and endpoint selection
 remain host concerns and are not stored in this profile.
+
+### Runtime limits in host.yaml
+
+The optional runtime keys `bash_timeout`, `bash_max_timeout`, `mcp_call_timeout`, `mcp_list_timeout` and `hook_timeout` take whole seconds. Use a duration such as `2m` for `ask_wait`. Set `mcp_max_response_bytes` in bytes, `max_output_tokens_fallback` in tokens, `rate_limit_tpm` in tokens per minute and `subtask_limit_max` as a count. Numeric limits are nonnegative. Zero or omitted `max_steps` requests no working step limit.

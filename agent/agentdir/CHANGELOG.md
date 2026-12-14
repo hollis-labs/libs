@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.7.0
+
+- Support host runtime timeouts and caps, with validation for seconds and wait durations.
+
 ## v0.6.0
 
 - Add optional `identity.tether`: an agent messaging URN or `auto` for host-managed registration.

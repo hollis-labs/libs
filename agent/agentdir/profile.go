@@ -51,9 +51,10 @@ type Runtime struct {
 	Provider        string `yaml:"provider,omitempty" json:"provider,omitempty"`
 	Model           string `yaml:"model,omitempty" json:"model,omitempty"`
 	MaxOutputTokens int    `yaml:"max_output_tokens,omitempty" json:"max_output_tokens,omitempty"`
-	MaxSteps        int    `yaml:"max_steps,omitempty" json:"max_steps,omitempty"`
-	ContextWindow   int    `yaml:"context_window,omitempty" json:"context_window,omitempty"`
-	ToolConcurrency int    `yaml:"tool_concurrency,omitempty" json:"tool_concurrency,omitempty"`
+	// MaxSteps is an optional working limit. Zero leaves it unset.
+	MaxSteps        int `yaml:"max_steps,omitempty" json:"max_steps,omitempty"`
+	ContextWindow   int `yaml:"context_window,omitempty" json:"context_window,omitempty"`
+	ToolConcurrency int `yaml:"tool_concurrency,omitempty" json:"tool_concurrency,omitempty"`
 	// SubtaskLimit is how many subtasks the host runs at once, per kind, as
 	// the host defines it; zero uses the host's default and the host may cap
 	// it.
@@ -80,6 +81,17 @@ type Runtime struct {
 	// the host gives up on it, as a Go duration ("90s", "5m"); empty uses
 	// the host's default. Use IdleTimeoutDuration to read it.
 	IdleTimeout string `yaml:"idle_timeout,omitempty" json:"idle_timeout,omitempty"`
+	// Timeout fields below use whole seconds. AskWait uses Go duration syntax.
+	BashTimeout             int    `yaml:"bash_timeout,omitempty" json:"bash_timeout,omitempty"`
+	BashMaxTimeout          int    `yaml:"bash_max_timeout,omitempty" json:"bash_max_timeout,omitempty"`
+	MCPCallTimeout          int    `yaml:"mcp_call_timeout,omitempty" json:"mcp_call_timeout,omitempty"`
+	MCPListTimeout          int    `yaml:"mcp_list_timeout,omitempty" json:"mcp_list_timeout,omitempty"`
+	HookTimeout             int    `yaml:"hook_timeout,omitempty" json:"hook_timeout,omitempty"`
+	MCPMaxResponseBytes     int    `yaml:"mcp_max_response_bytes,omitempty" json:"mcp_max_response_bytes,omitempty"`
+	MaxOutputTokensFallback int    `yaml:"max_output_tokens_fallback,omitempty" json:"max_output_tokens_fallback,omitempty"`
+	RateLimitTPM            int    `yaml:"rate_limit_tpm,omitempty" json:"rate_limit_tpm,omitempty"`
+	SubtaskLimitMax         int    `yaml:"subtask_limit_max,omitempty" json:"subtask_limit_max,omitempty"`
+	AskWait                 string `yaml:"ask_wait,omitempty" json:"ask_wait,omitempty"`
 	// Env supplies literal variables to explicitly approved shell commands.
 	Env map[string]string `yaml:"env,omitempty" json:"env,omitempty"`
 	// CacheTTL is the requested prompt-cache lifetime: empty uses the
@@ -138,6 +150,9 @@ func (p Profile) Validate(def *agentdef.Definition) error {
 		p.Runtime.CompactAt < 0 || p.Runtime.CompactKeepTokens < 0 || p.Runtime.CompactInputTokens < 0 {
 		return fmt.Errorf("%w: runtime limits must be nonnegative", ErrProfile)
 	}
+	if err := p.Runtime.ValidateCaps(); err != nil {
+		return fmt.Errorf("%w: %w", ErrProfile, err)
+	}
 	if p.Runtime.DailyTokenBudget < 0 {
 		return fmt.Errorf("%w: runtime.daily_token_budget must be nonnegative", ErrProfile)
 	}
@@ -193,6 +208,32 @@ func (r Runtime) IdleTimeoutDuration() (time.Duration, error) {
 	d, err := time.ParseDuration(r.IdleTimeout)
 	if err != nil || d <= 0 {
 		return 0, fmt.Errorf("runtime.idle_timeout %q must be a positive duration such as \"90s\"", r.IdleTimeout)
+	}
+	return d, nil
+}
+
+// ValidateCaps checks optional limits without imposing host defaults.
+func (r Runtime) ValidateCaps() error {
+	for _, n := range []int{r.BashTimeout, r.BashMaxTimeout, r.MCPCallTimeout, r.MCPListTimeout, r.HookTimeout} {
+		if n < 0 || int64(n) > int64((1<<63-1)/time.Second) {
+			return fmt.Errorf("runtime timeouts must be nonnegative seconds within duration range")
+		}
+	}
+	if r.MCPMaxResponseBytes < 0 || r.MaxOutputTokensFallback < 0 || r.RateLimitTPM < 0 || r.SubtaskLimitMax < 0 {
+		return fmt.Errorf("runtime limits must be nonnegative")
+	}
+	_, err := r.AskWaitDuration()
+	return err
+}
+
+// AskWaitDuration returns the host's wait duration, or zero if omitted.
+func (r Runtime) AskWaitDuration() (time.Duration, error) {
+	if r.AskWait == "" {
+		return 0, nil
+	}
+	d, err := time.ParseDuration(r.AskWait)
+	if err != nil || d <= 0 {
+		return 0, fmt.Errorf("runtime.ask_wait must be a positive duration")
 	}
 	return d, nil
 }

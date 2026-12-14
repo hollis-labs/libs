@@ -295,3 +295,45 @@ func TestRejectedInputs(t *testing.T) {
 		})
 	}
 }
+
+func TestRuntimeCaps(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"agent.md", "host.yaml"} {
+		data, err := os.ReadFile(filepath.Join("examples", "agents", "embedded", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if name == "host.yaml" {
+			data = []byte(strings.Replace(string(data), "max_steps: 50", `max_steps: 0
+  bash_timeout: 1
+  bash_max_timeout: 2
+  mcp_call_timeout: 3
+  mcp_list_timeout: 4
+  hook_timeout: 5
+  mcp_max_response_bytes: 6
+  max_output_tokens_fallback: 7
+  rate_limit_tpm: 8
+  subtask_limit_max: 9
+  ask_wait: 2m`, 1))
+		}
+		if err = os.WriteFile(filepath.Join(root, name), data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	snap, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := snap.Profile.Runtime
+	if r.MaxSteps != 0 || r.BashTimeout != 1 || r.BashMaxTimeout != 2 || r.MCPCallTimeout != 3 || r.MCPListTimeout != 4 || r.HookTimeout != 5 || r.MCPMaxResponseBytes != 6 || r.MaxOutputTokensFallback != 7 || r.RateLimitTPM != 8 || r.SubtaskLimitMax != 9 || r.AskWait != "2m" {
+		t.Fatal(r)
+	}
+	if d, err := r.AskWaitDuration(); d != 2*time.Minute || err != nil {
+		t.Fatal(d, err)
+	}
+	for _, bad := range []Runtime{{AskWait: "-1s"}, {AskWait: "1"}, {BashTimeout: -1}, {HookTimeout: -1}, {RateLimitTPM: -1}, {MCPMaxResponseBytes: -1}} {
+		if bad.ValidateCaps() == nil {
+			t.Fatal(bad)
+		}
+	}
+}
