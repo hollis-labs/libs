@@ -1,6 +1,6 @@
 module github.com/hollis-labs/libs/security/pairing
 
-go 1.26.6
+go 1.26.12
 
 require (
 	github.com/hollis-labs/libs/security/auth v0.1.0

@@ -1,6 +1,6 @@
 module github.com/hollis-labs/libs/ui/streamlog-postgres
 
-go 1.26.6
+go 1.26.12
 
 require (
 	github.com/hollis-labs/libs/ui/ui-go v0.4.0

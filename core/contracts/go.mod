@@ -1,6 +1,6 @@
 module github.com/hollis-labs/libs/core/contracts
 
-go 1.26.10
+go 1.26.12
 
 require (
 	github.com/cyberphone/json-canonicalization v0.0.0-20261011152517-32a48195b9b2
@@ -9,6 +9,6 @@ require (
 )
 
 require (
-	golang.org/x/net v0.62.0
-	golang.org/x/text v0.43.0 // indirect
+	golang.org/x/net v0.64.0
+	golang.org/x/text v0.44.0 // indirect
 )

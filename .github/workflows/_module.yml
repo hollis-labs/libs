@@ -36,7 +36,7 @@ permissions:
 jobs:
   check:
     name: ${{ inputs.module }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, build]
     env:
       # Never let a go.work leak in: every module builds on its own.
       GOWORK: "off"
@@ -53,6 +53,7 @@ jobs:
           cache-dependency-path: |
             ${{ inputs.module }}/go.mod
             ${{ inputs.module }}/go.sum
+          cache: false   # self-hosted: the module cache persists on the builder
 
       # The approval-card executable client-flow test runs the bundled browser JS.
       - uses: actions/setup-node@v5
@@ -76,15 +77,18 @@ jobs:
       - name: Start PostgreSQL
         if: ${{ inputs.postgres }}
         run: |
-          docker run -d --name pg -e POSTGRES_PASSWORD=test -p 127.0.0.1:5432:5432 postgres:17-alpine
+          # Shared builders: random local port, per-job container, self-stops after 30 min if cleanup never runs.
+          cid=$(docker run -d --rm --entrypoint timeout -e POSTGRES_PASSWORD=test -p 127.0.0.1::5432 postgres:17-alpine 1800 docker-entrypoint.sh postgres)
+          echo "LIBS_PG_CID=$cid" >> "$GITHUB_ENV"
+          port=$(docker port "$cid" 5432/tcp | head -1 | sed 's/.*://')
           for i in $(seq 1 60); do
-            docker exec pg pg_isready -U postgres -h 127.0.0.1 && break
+            docker exec "$cid" pg_isready -U postgres -h 127.0.0.1 && break
             sleep 1
           done
-          docker exec pg pg_isready -U postgres -h 127.0.0.1
-          echo "STREAMLOG_PG_DSN=host=127.0.0.1 port=5432 user=postgres password=test dbname=postgres sslmode=disable" >> "$GITHUB_ENV"
+          docker exec "$cid" pg_isready -U postgres -h 127.0.0.1
+          echo "STREAMLOG_PG_DSN=host=127.0.0.1 port=$port user=postgres password=test dbname=postgres sslmode=disable" >> "$GITHUB_ENV"
           # core/store: its harness fails (not skips) without a server when CI is set.
-          echo "GOSTORE_TEST_PG_DSN=host=127.0.0.1 port=5432 user=postgres password=test dbname=postgres sslmode=disable" >> "$GITHUB_ENV"
+          echo "GOSTORE_TEST_PG_DSN=host=127.0.0.1 port=$port user=postgres password=test dbname=postgres sslmode=disable" >> "$GITHUB_ENV"
 
       - name: gofmt
         run: |
@@ -110,3 +114,7 @@ jobs:
       - name: govulncheck
         if: ${{ inputs.govulncheck }}
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...
+
+      - name: Stop PostgreSQL
+        if: ${{ always() && inputs.postgres }}
+        run: docker rm -f "$LIBS_PG_CID" >/dev/null 2>&1 || true

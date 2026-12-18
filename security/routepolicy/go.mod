@@ -1,6 +1,6 @@
 module github.com/hollis-labs/libs/security/routepolicy
 
-go 1.26.9
+go 1.26.12
 
 require (
 	github.com/hollis-labs/libs/core/util v0.6.0

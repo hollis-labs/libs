@@ -1,3 +1,3 @@
 module github.com/hollis-labs/libs/agent/desk
 
-go 1.26.11
+go 1.26.12
