@@ -97,6 +97,10 @@ type ServerOptions struct {
 	// says a resume MUST NOT replay, so without it replayFrom is ignored
 	// (dropped before ResumeSession) on a v1 connection.
 	ResumeReplay bool
+	// InitializeMeta is advertised as the initialize result's top-level
+	// _meta, for extensions clients look for there rather than under
+	// agentCapabilities._meta. Server adds MetaSteering for a Steerer.
+	InitializeMeta Meta
 	// ReplayCursors are replayFrom types the agent serves besides "start".
 	// A session/resume with any other type is refused with -32602.
 	ReplayCursors []string
@@ -140,6 +144,23 @@ func (srv *Server) Capabilities() AgentCapabilities {
 		}
 	}
 	return caps
+}
+
+// InitializeMeta is the top-level _meta Server sends in the initialize
+// result: ServerOptions.InitializeMeta, plus MetaSteering when the Agent is a
+// Steerer.
+func (srv *Server) InitializeMeta() Meta {
+	var m Meta
+	for k, v := range srv.opts.InitializeMeta {
+		if m == nil {
+			m = Meta{}
+		}
+		m[k] = v
+	}
+	if _, ok := srv.agent.(Steerer); ok {
+		_ = m.Set(MetaSteering, SteeringSupport{Supported: true})
+	}
+	return m
 }
 
 // Serve runs one connection over t until it ends. Over stdio an agent's main
@@ -195,7 +216,7 @@ type ticketKey struct{}
 // its own goroutine. It queues a session/prompt on its session, so prompts
 // held behind a turn run in the order they arrived.
 func (ac *agentConn) admit(ctx context.Context, method string, params json.RawMessage) context.Context {
-	if method != MethodSessionPrompt {
+	if method != MethodSessionPrompt && method != MethodSessionSteering {
 		return ctx
 	}
 	var p struct {
@@ -209,6 +230,12 @@ func (ac *agentConn) admit(ctx context.Context, method string, params json.RawMe
 	ac.mu.Unlock()
 	if s == nil {
 		return ctx
+	}
+	if method == MethodSessionSteering {
+		// A steer is for the turn running when it arrives, in wire order:
+		// a session/cancel read before it covers that turn, so it finds
+		// none.
+		return context.WithValue(ctx, steerKey{}, s.admitSteer())
 	}
 	return context.WithValue(ctx, ticketKey{}, s.enqueue())
 }
@@ -418,6 +445,10 @@ func (ac *agentConn) HandleRequest(ctx context.Context, method string, params js
 		}
 		resp.ConfigOptions = orEmpty(resp.ConfigOptions)
 		return resp, nil
+	case MethodSessionSteering:
+		if st, ok := a.(Steerer); ok {
+			return ac.steer(ctx, st, params)
+		}
 	}
 	if ext, ok := a.(ExtensionHandler); ok && IsExtensionMethod(method) {
 		return ext.HandleExtension(ctx, method, params)
@@ -471,6 +502,7 @@ func (ac *agentConn) initialize(params json.RawMessage) (any, error) {
 		AgentCapabilities: ac.srv.Capabilities(),
 		AuthMethods:       orEmpty(ac.srv.opts.AuthMethods),
 		AgentInfo:         ac.srv.opts.Info,
+		Meta:              ac.srv.InitializeMeta(),
 	}, nil
 }
 
@@ -501,9 +533,11 @@ type Session struct {
 
 	mu     sync.Mutex
 	turn   context.CancelFunc
-	cancel bool      // the current turn was cancelled by the client
-	queue  []*ticket // admitted prompts in wire order; queue[0] may run
-	closed bool      // session/close: later prompts find the session gone
+	cur    Turn            // the running turn, zero between turns
+	curCtx context.Context // the running turn's context, nil between turns
+	cancel bool            // the current turn was cancelled by the client
+	queue  []*ticket       // admitted prompts in wire order; queue[0] may run
+	closed bool            // session/close: later prompts find the session gone
 }
 
 // ticket is one prompt's place in its session's queue.
@@ -698,14 +732,16 @@ func (s *Session) prompt(ctx context.Context, t *ticket, req PromptRequest) (any
 		s.mu.Unlock()
 		return nil, ErrUnknownSession(s.id)
 	}
-	s.turn, s.cancel = stop, false
+	s.cur = newTurn(s.id)
+	turnCtx = context.WithValue(turnCtx, turnKey{}, s.cur)
+	s.turn, s.curCtx, s.cancel = stop, turnCtx, false
 	s.mu.Unlock()
 
 	resp, err := s.ac.srv.agent.Prompt(turnCtx, s, req)
 
 	s.mu.Lock()
 	cancelled := s.cancel
-	s.turn, s.cancel = nil, false
+	s.turn, s.cur, s.curCtx, s.cancel = nil, Turn{}, nil, false
 	s.mu.Unlock()
 	if cancelled {
 		return PromptResponse{StopReason: StopCancelled, Meta: resp.Meta}, nil

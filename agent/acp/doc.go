@@ -31,7 +31,7 @@
 //
 // Implement [Agent] (NewSession, Prompt) and any of [SessionLoader],
 // [SessionResumer], [SessionLister], [SessionCloser], [ModeSetter],
-// [ConfigOptionSetter], [Authenticator] and [ExtensionHandler]; Server
+// [ConfigOptionSetter], [Authenticator], [Steerer] and [ExtensionHandler]; Server
 // advertises exactly what is implemented. Then:
 //
 //	srv := acp.NewServer(myAgent, acp.ServerOptions{Info: &acp.Implementation{Name: "my-agent"}})
@@ -47,7 +47,11 @@
 // ACP extends through _meta and through methods whose names begin with "_".
 // Advertise extensions in [ServerOptions].CapabilityMeta under reverse-DNS
 // keys, serve their methods with [ExtensionHandler], and call or notify the
-// client with [Session.Call] and [Session.Notify].
+// client with [Session.Call] and [Session.Notify]. Extensions a client looks
+// for at the top level of the initialize result go in
+// [ServerOptions].InitializeMeta. Steering (_session/steering, mid-turn
+// input) is built in: implement [Steerer], which is told the [Turn] each
+// steer is for.
 //
 // # The other client
 //

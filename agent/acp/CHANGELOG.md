@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- Steering, the mid-turn input extension (`steering.go`): an Agent that
+  implements `Steerer` is advertised at the top level of the initialize
+  result as `_meta.steering.supported`, and `Server` serves
+  `_session/steering` for it. An unknown session is `-32002`, an empty
+  prompt `-32602`, and a session with no running turn is answered
+  `promptRequired` without calling the agent. `ClientConn.Steer` sends it.
+  A steer is bound to the turn running when it arrives (admitted in wire
+  order with prompts and cancels): `Steerer.Steer` gets that `Turn`, a
+  context that ends with it, and must give the input to that turn only;
+  `Agent.Prompt` finds its own with `TurnOf(ctx)`. A steer whose turn ended
+  first is answered `promptRequired` and never reaches a later turn.
+  Turns are unique in the process, across a session's close and resume,
+  load, and connections.
+- `ServerOptions.InitializeMeta` and `Server.InitializeMeta`: the initialize
+  result's top-level `_meta`.
+
 ## v0.1.0
 
 - First version: ACP in both roles over one set of wire types.
