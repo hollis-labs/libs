@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.8.0
+
+- Add a tolerant skill listing, opt-in and additive (#211). `ListSkillsTolerant` and
+  `LoadWith(dir, LoadOptions{TolerantSkills: true})` skip a bad skill instead of failing the
+  listing or the load: a skill directory that is a symlink, a `SKILL.md` that is not a regular
+  file of at most 1 MiB or cannot be read, and unterminated frontmatter are each reported as a
+  `SkippedSkill` (file and error; `Snapshot.SkippedSkills`). A `skills/` directory that cannot
+  be listed (a symlink, a symlink loop, no permission) is itself one skipped entry, and the rest of
+  the agent loads. Frontmatter strict YAML rejects, such
+  as an unquoted `: ` in a description (which Claude Code accepts), is read leniently for its
+  `name` and `description` and the ref is marked `SkillRef.Lenient`; `ReadSkill` reads such a ref
+  the same way. `Load`, `ListSkills` and `ReadSkill` on an unmarked ref are unchanged, errors included: a
+  frontmatter error is yaml's own (`*yaml.TypeError` where v0.7.0 returned one).
+
 ## v0.7.0
 
 - Support host runtime timeouts and caps, with validation for seconds and wait durations.
