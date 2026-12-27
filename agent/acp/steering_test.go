@@ -3,6 +3,9 @@ package acp_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -12,15 +15,16 @@ import (
 )
 
 // steerAgent's turn waits for steering input or a cancel. A steered turn
-// answers "steered: <input>".
+// answers "steered: <input>". Its inbox is per turn (acp.TurnOf), so input
+// can only reach the turn it was for.
 type steerAgent struct {
 	mu     sync.Mutex
-	inbox  map[string]chan string // running turns by session
-	steers int                    // Steer calls
+	inbox  map[acp.Turn]chan string // running turns
+	steers int                      // Steer calls
 	n      int
 }
 
-func newSteerAgent() *steerAgent { return &steerAgent{inbox: map[string]chan string{}} }
+func newSteerAgent() *steerAgent { return &steerAgent{inbox: map[acp.Turn]chan string{}} }
 
 func (a *steerAgent) NewSession(context.Context, acp.NewSessionRequest) (acp.NewSessionResponse, error) {
 	a.mu.Lock()
@@ -30,13 +34,17 @@ func (a *steerAgent) NewSession(context.Context, acp.NewSessionRequest) (acp.New
 }
 
 func (a *steerAgent) Prompt(ctx context.Context, s *acp.Session, req acp.PromptRequest) (acp.PromptResponse, error) {
-	in := make(chan string, 1)
+	turn, ok := acp.TurnOf(ctx)
+	if !ok {
+		return acp.PromptResponse{}, errors.New("prompt context has no turn")
+	}
+	in := make(chan string)
 	a.mu.Lock()
-	a.inbox[s.ID()] = in
+	a.inbox[turn] = in
 	a.mu.Unlock()
 	defer func() {
 		a.mu.Lock()
-		delete(a.inbox, s.ID())
+		delete(a.inbox, turn)
 		a.mu.Unlock()
 	}()
 	if err := s.Update(ctx, acp.AgentThought("working")); err != nil {
@@ -53,23 +61,26 @@ func (a *steerAgent) Prompt(ctx context.Context, s *acp.Session, req acp.PromptR
 	}
 }
 
-func (a *steerAgent) Steer(ctx context.Context, s *acp.Session, req acp.SteeringRequest) (acp.SteeringResponse, error) {
+// Steer hands the input to its turn only, and reports it once the turn has
+// taken it.
+func (a *steerAgent) Steer(ctx context.Context, s *acp.Session, turn acp.Turn, req acp.SteeringRequest) (acp.SteeringResponse, error) {
 	a.mu.Lock()
 	a.steers++
-	in := a.inbox[s.ID()]
+	in := a.inbox[turn]
 	a.mu.Unlock()
 	if in == nil {
 		return acp.SteeringResponse{Outcome: acp.SteeringPromptRequired}, nil
 	}
-	if err := s.Update(ctx, acp.UserText(acp.PromptText(req.Prompt))); err != nil {
-		return acp.SteeringResponse{}, err
-	}
+	text := acp.PromptText(req.Prompt)
 	select {
-	case in <- acp.PromptText(req.Prompt):
-		return acp.SteeringResponse{Outcome: acp.SteeringInjected}, nil
-	default:
+	case in <- text:
+	case <-ctx.Done():
 		return acp.SteeringResponse{Outcome: acp.SteeringPromptRequired}, nil
 	}
+	if err := s.Update(context.WithoutCancel(ctx), acp.UserText(text)); err != nil {
+		return acp.SteeringResponse{}, err
+	}
+	return acp.SteeringResponse{Outcome: acp.SteeringInjected}, nil
 }
 
 func (a *steerAgent) calls() int {
@@ -223,7 +234,7 @@ func TestSteeringRacesCancel(t *testing.T) {
 // An agent's outcome outside the two defined ones is an internal error.
 type badSteer struct{ *steerAgent }
 
-func (b badSteer) Steer(context.Context, *acp.Session, acp.SteeringRequest) (acp.SteeringResponse, error) {
+func (b badSteer) Steer(context.Context, *acp.Session, acp.Turn, acp.SteeringRequest) (acp.SteeringResponse, error) {
 	return acp.SteeringResponse{Outcome: "queued"}, nil
 }
 
@@ -252,5 +263,114 @@ func TestSteeringRequestWireShape(t *testing.T) {
 	out, _ := json.Marshal(acp.SteeringResponse{Outcome: acp.SteeringInjected})
 	if string(out) != `{"outcome":"injected"}` {
 		t.Errorf("response = %s", out)
+	}
+}
+
+// barrierSteer stops each Steer call at its entry until released, and gives
+// the input to the turn the call is for even when that turn is over: the
+// server must not let it reach another turn.
+type barrierSteer struct {
+	*steerAgent
+	entered chan acp.Turn
+	proceed chan struct{}
+}
+
+func (b *barrierSteer) Steer(ctx context.Context, s *acp.Session, turn acp.Turn, req acp.SteeringRequest) (acp.SteeringResponse, error) {
+	b.entered <- turn
+	<-b.proceed
+	// Ignore ctx on purpose: deliver if the turn still has an inbox.
+	return b.steerAgent.Steer(context.WithoutCancel(ctx), s, turn, req)
+}
+
+// A steer held across session/cancel of its turn and the next prompt
+// answers promptRequired, and the next turn gets nothing from it
+// (reviewer finding on f5996781). Deterministic: the agent's Steer is held
+// at its entry while turn A is cancelled and turn B starts.
+func TestSteeringHeldAcrossCancelReachesNoLaterTurn(t *testing.T) {
+	a := &barrierSteer{steerAgent: newSteerAgent(), entered: make(chan acp.Turn, 1), proceed: make(chan struct{})}
+	c, h, _, id := steerConn(t, a, acp.ServerOptions{})
+	cx := ctx(t)
+	prompt := func(text string) *acp.Pending {
+		p, err := c.Conn().Send(acp.MethodSessionPrompt, acp.PromptRequest{SessionID: id, Prompt: []acp.ContentBlock{acp.TextBlock(text)}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		waitTurn(h)
+		return p
+	}
+	first := prompt("turn A")
+	req := acp.SteeringRequest{SessionID: id, Prompt: []acp.ContentBlock{acp.TextBlock("for A only")}}
+	steer, err := c.Conn().Send(acp.MethodSessionSteering, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var turnA acp.Turn
+	select {
+	case turnA = <-a.entered:
+	case <-cx.Done():
+		t.Fatal(cx.Err())
+	}
+	if err := c.Cancel(cx, id); err != nil {
+		t.Fatal(err)
+	}
+	var resp acp.PromptResponse
+	if err := first.Wait(cx, &resp); err != nil || resp.StopReason != acp.StopCancelled {
+		t.Fatalf("turn A = %+v, %v", resp, err)
+	}
+	second := prompt("turn B")
+	close(a.proceed)
+	var out acp.SteeringResponse
+	if err := steer.Wait(cx, &out); err != nil || out.Outcome != acp.SteeringPromptRequired {
+		t.Fatalf("steer held across A's cancel = %+v, %v; want promptRequired", out, err)
+	}
+	// B is still waiting for input of its own: steer it, and it answers
+	// with that, not with A's.
+	if r, err := c.Steer(cx, id, []acp.ContentBlock{acp.TextBlock("for B")}); err != nil || r.Outcome != acp.SteeringInjected {
+		t.Fatalf("steer for B = %+v, %v", r, err)
+	}
+	if turnB := <-a.entered; turnB == turnA || turnB.IsZero() {
+		t.Errorf("B's steer was given turn %v, A's was %v", turnB, turnA)
+	}
+	if err := second.Wait(cx, &resp); err != nil || resp.StopReason != acp.StopEndTurn {
+		t.Fatalf("turn B = %+v, %v", resp, err)
+	}
+	var texts []string
+	for _, n := range h.take() {
+		if n.Update.Kind == acp.UpdateAgentMessageChunk || n.Update.Kind == acp.UpdateUserMessageChunk {
+			texts = append(texts, n.Update.Kind+":"+n.Update.Content.Text)
+		}
+	}
+	for _, text := range texts {
+		if strings.Contains(text, "for A only") {
+			t.Errorf("A's steer reached the stream: %q", texts)
+		}
+	}
+	if !slices.Contains(texts, "agent_message_chunk:steered: for B") {
+		t.Errorf("turn B's answer: %q", texts)
+	}
+}
+
+// A steer read after session/cancel, in wire order, is for no turn.
+func TestSteeringAfterCancelInWireOrder(t *testing.T) {
+	a := newSteerAgent()
+	c, h, _, id := steerConn(t, a, acp.ServerOptions{})
+	cx := ctx(t)
+	p, err := c.Conn().Send(acp.MethodSessionPrompt, acp.PromptRequest{SessionID: id, Prompt: []acp.ContentBlock{acp.TextBlock("go")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitTurn(h)
+	if err := c.Cancel(cx, id); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := c.Steer(cx, id, []acp.ContentBlock{acp.TextBlock("late")}); err != nil || r.Outcome != acp.SteeringPromptRequired {
+		t.Fatalf("steer after cancel = %+v, %v", r, err)
+	}
+	var resp acp.PromptResponse
+	if err := p.Wait(cx, &resp); err != nil || resp.StopReason != acp.StopCancelled {
+		t.Fatalf("turn = %+v, %v", resp, err)
+	}
+	if a.calls() != 0 {
+		t.Errorf("Steer called %d times for a cancelled turn", a.calls())
 	}
 }

@@ -50,7 +50,8 @@
 // client with [Session.Call] and [Session.Notify]. Extensions a client looks
 // for at the top level of the initialize result go in
 // [ServerOptions].InitializeMeta. Steering (_session/steering, mid-turn
-// input) is built in: implement [Steerer].
+// input) is built in: implement [Steerer], which is told the [Turn] each
+// steer is for.
 //
 // # The other client
 //

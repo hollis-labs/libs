@@ -8,6 +8,11 @@
   `_session/steering` for it. An unknown session is `-32002`, an empty
   prompt `-32602`, and a session with no running turn is answered
   `promptRequired` without calling the agent. `ClientConn.Steer` sends it.
+  A steer is bound to the turn running when it arrives (admitted in wire
+  order with prompts and cancels): `Steerer.Steer` gets that `Turn`, a
+  context that ends with it, and must give the input to that turn only;
+  `Agent.Prompt` finds its own with `TurnOf(ctx)`. A steer whose turn ended
+  first is answered `promptRequired` and never reaches a later turn.
 - `ServerOptions.InitializeMeta` and `Server.InitializeMeta`: the initialize
   result's top-level `_meta`.
 

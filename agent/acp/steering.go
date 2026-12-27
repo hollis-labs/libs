@@ -62,16 +62,66 @@ type SteeringResponse struct {
 	Meta    Meta   `json:"_meta,omitempty"`
 }
 
+// Turn identifies one turn of a session: one call of Agent.Prompt. Prompt
+// finds its own with TurnOf(ctx); a Steerer is told which turn a steer is
+// for. Turns compare with ==; the zero Turn is no turn.
+type Turn struct {
+	session string
+	seq     uint64
+}
+
+// IsZero reports whether t is no turn.
+func (t Turn) IsZero() bool { return t.seq == 0 }
+
+type turnKey struct{}
+
+// TurnOf returns the turn whose Agent.Prompt context ctx is (or is derived
+// from).
+func TurnOf(ctx context.Context) (Turn, bool) {
+	t, ok := ctx.Value(turnKey{}).(Turn)
+	return t, ok && !t.IsZero()
+}
+
 // Steerer serves _session/steering, advertised as _meta.steering.supported.
-// Server calls Steer only while the session's turn runs (Agent.Prompt has
-// been called and has not returned); otherwise it answers
-// SteeringPromptRequired itself. Steer answers SteeringInjected when the
-// running turn took the input, and SteeringPromptRequired when the turn
-// could no longer take it (it was ending). Injected input must reach the
-// turn's model, and the agent reports it, as it does a prompt, with a
-// user_message_chunk when the turn takes it.
+//
+// A steer is for the turn that was running when it arrived, in wire order
+// with session/prompt and session/cancel. Server answers
+// SteeringPromptRequired itself when there was none, or when that turn has
+// ended (or was cancelled) by the time the agent would be called. Otherwise
+// it calls Steer with that turn: the agent must give the input to that turn
+// only, never to a later one, and answer SteeringInjected only once that
+// turn has taken it. ctx ends when the turn ends; a steer the turn has not
+// taken by then answers SteeringPromptRequired. Injected input must reach
+// the turn's model, and the agent reports it, as it does a prompt, with a
+// user_message_chunk once the turn has taken it.
 type Steerer interface {
-	Steer(ctx context.Context, s *Session, req SteeringRequest) (SteeringResponse, error)
+	Steer(ctx context.Context, s *Session, turn Turn, req SteeringRequest) (SteeringResponse, error)
+}
+
+type steerKey struct{}
+
+// steerAdmission is the turn a steer was admitted for.
+type steerAdmission struct {
+	turn    Turn
+	turnCtx context.Context
+}
+
+// admitSteer records the running turn for a steer read off the wire.
+func (s *Session) admitSteer() steerAdmission {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.turn == nil || s.cancel || s.closed {
+		return steerAdmission{}
+	}
+	return steerAdmission{turn: s.cur, turnCtx: s.curCtx}
+}
+
+// stillRunning reports whether turn is the session's running turn, not
+// cancelled.
+func (s *Session) stillRunning(turn Turn) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.turn != nil && !s.cancel && !s.closed && s.cur == turn
 }
 
 // steer serves _session/steering for a Steerer.
@@ -90,10 +140,21 @@ func (ac *agentConn) steer(ctx context.Context, st Steerer, params json.RawMessa
 	if len(req.Prompt) == 0 {
 		return nil, ErrInvalidParams("empty prompt")
 	}
-	if !s.running() {
+	adm, admitted := ctx.Value(steerKey{}).(steerAdmission)
+	if !admitted {
+		// The session was attached after the request was read (a load or
+		// resume answered meanwhile): no turn of it was running then.
 		return SteeringResponse{Outcome: SteeringPromptRequired}, nil
 	}
-	resp, err := st.Steer(ctx, s, req)
+	if adm.turn.IsZero() || !s.stillRunning(adm.turn) {
+		return SteeringResponse{Outcome: SteeringPromptRequired}, nil
+	}
+	// The agent's call ends with the turn it is for, so a steer cannot
+	// outlive its turn waiting to be taken.
+	callCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	defer context.AfterFunc(adm.turnCtx, cancel)()
+	resp, err := st.Steer(callCtx, s, adm.turn, req)
 	if err != nil {
 		return nil, err
 	}
@@ -102,14 +163,6 @@ func (ac *agentConn) steer(ctx context.Context, st Steerer, params json.RawMessa
 		return resp, nil
 	}
 	return nil, NewError(CodeInternalError, "agent answered steering with outcome "+resp.Outcome)
-}
-
-// running reports whether a turn is running: Agent.Prompt was called and has
-// not returned, and the turn was not cancelled.
-func (s *Session) running() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.turn != nil && !s.cancel && !s.closed
 }
 
 // Steer sends _session/steering (idleBehavior promptRequired) and returns
