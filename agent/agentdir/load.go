@@ -35,10 +35,28 @@ type Snapshot struct {
 	PermissionsFile string
 	PermissionsRaw  []byte
 	Digest          string
+	// SkippedSkills are the skills a tolerant load (LoadOptions.TolerantSkills)
+	// left out, and why. Always empty for Load.
+	SkippedSkills []SkippedSkill
 }
 
-// Load re-reads the authored inputs and validates their formats.
+// LoadOptions changes how LoadWith reads an agent directory.
+type LoadOptions struct {
+	// TolerantSkills lists skills/ as ListSkillsTolerant does: a bad skill is
+	// skipped (Snapshot.SkippedSkills) instead of failing the load, and
+	// frontmatter strict YAML rejects is read leniently. The digest still
+	// covers every SKILL.md read, skipped or not.
+	TolerantSkills bool
+}
+
+// Load re-reads the authored inputs and validates their formats. Any bad
+// skill fails it; LoadWith with TolerantSkills skips one instead.
 func Load(dir string) (Snapshot, error) {
+	return LoadWith(dir, LoadOptions{})
+}
+
+// LoadWith is Load with options.
+func LoadWith(dir string, opts LoadOptions) (Snapshot, error) {
 	root, err := filepath.Abs(dir)
 	if err != nil {
 		return Snapshot{}, err
@@ -102,7 +120,7 @@ func Load(dir string) (Snapshot, error) {
 		out.PermissionsRaw = permissions
 	}
 
-	out.Skills, err = listSkills(filepath.Join(root, "skills"), func(path string) ([]byte, error) {
+	out.Skills, out.SkippedSkills, err = listSkills(filepath.Join(root, "skills"), opts.TolerantSkills, func(path string) ([]byte, error) {
 		rel, err := filepath.Rel(root, path)
 		if err != nil {
 			return nil, err
