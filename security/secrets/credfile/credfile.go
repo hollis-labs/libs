@@ -69,26 +69,9 @@ type Options struct {
 // Read returns the credential stored in path, with surrounding whitespace (the
 // trailing newline an editor adds) removed.
 func Read(path string, opts Options) (string, error) {
-	p, err := expand(path)
+	p, resolved, err := locate(path, opts)
 	if err != nil {
 		return "", err
-	}
-	resolved, err := filepath.EvalSymlinks(p)
-	if err != nil {
-		return "", fmt.Errorf("credential file %s: %w", p, unwrapPathError(err))
-	}
-	if resolved != p && !within(resolved, resolveRoots(opts.Roots)) {
-		return "", fmt.Errorf("%s: %w (it resolves to %s)", p, ErrSymlinkEscape, resolved)
-	}
-
-	// Look at what is there BEFORE opening it. Opening a FIFO with no writer
-	// blocks forever, and a device can do worse; neither is a credential file.
-	li, err := os.Lstat(resolved)
-	if err != nil {
-		return "", fmt.Errorf("credential file %s: %w", p, unwrapPathError(err))
-	}
-	if !li.Mode().IsRegular() {
-		return "", fmt.Errorf("%s: %w", p, ErrNotRegular)
 	}
 
 	f, err := openNoFollow(resolved)
@@ -98,21 +81,15 @@ func Read(path string, opts Options) (string, error) {
 	defer func() { _ = f.Close() }()
 
 	// Check the open file as well, not only the path: if the path was swapped for
-	// something else after the Lstat above, the mode and type checked here are
-	// those of the file actually read. openNoFollow does not block on a FIFO, so
-	// even that swap cannot hang the open.
+	// something else after the Lstat in locate, the mode and type checked here
+	// are those of the file actually read. openNoFollow does not block on a
+	// FIFO, so even that swap cannot hang the open.
 	fi, err := f.Stat()
 	if err != nil {
 		return "", fmt.Errorf("credential file %s: %w", p, unwrapPathError(err))
 	}
-	if !fi.Mode().IsRegular() {
-		return "", fmt.Errorf("%s: %w", p, ErrNotRegular)
-	}
-	if perm := fi.Mode().Perm(); perm&0o077 != 0 {
-		return "", fmt.Errorf("%s: %w (mode %04o); run chmod 600 on it", p, ErrTooPermissive, perm)
-	}
-	if !ownedByCurrentUID(fi) {
-		return "", fmt.Errorf("%s: %w", p, ErrNotOwner)
+	if err = checkFile(p, fi); err != nil {
+		return "", err
 	}
 
 	body, err := io.ReadAll(io.LimitReader(f, MaxSize+1))
@@ -127,6 +104,73 @@ func Read(path string, opts Options) (string, error) {
 		return "", fmt.Errorf("%s: %w", p, ErrEmpty)
 	}
 	return secret, nil
+}
+
+// Check reports whether Read would accept path, without opening or reading
+// it: the same path, symlink, type, mode and owner rules, and the size from
+// the file's metadata (an empty file is ErrEmpty, one over MaxSize
+// ErrTooLarge). Only a file of nothing but whitespace passes Check and fails
+// Read. A missing file is an error satisfying errors.Is(err, fs.ErrNotExist).
+func Check(path string, opts Options) error {
+	p, resolved, err := locate(path, opts)
+	if err != nil {
+		return err
+	}
+	fi, err := os.Lstat(resolved)
+	if err != nil {
+		return fmt.Errorf("credential file %s: %w", p, unwrapPathError(err))
+	}
+	if err := checkFile(p, fi); err != nil {
+		return err
+	}
+	switch {
+	case fi.Size() == 0:
+		return fmt.Errorf("%s: %w", p, ErrEmpty)
+	case fi.Size() > MaxSize:
+		return fmt.Errorf("%s: %w (limit %d bytes)", p, ErrTooLarge, MaxSize)
+	}
+	return nil
+}
+
+// locate expands path, resolves its symlinks within the allowed roots, and
+// checks, before anything opens it, that it names a regular file. Opening a
+// FIFO with no writer blocks forever, and a device can do worse; neither is a
+// credential file. It returns the expanded path (for messages) and the
+// resolved one.
+func locate(path string, opts Options) (p, resolved string, err error) {
+	p, err = expand(path)
+	if err != nil {
+		return "", "", err
+	}
+	resolved, err = filepath.EvalSymlinks(p)
+	if err != nil {
+		return "", "", fmt.Errorf("credential file %s: %w", p, unwrapPathError(err))
+	}
+	if resolved != p && !within(resolved, resolveRoots(opts.Roots)) {
+		return "", "", fmt.Errorf("%s: %w (it resolves to %s)", p, ErrSymlinkEscape, resolved)
+	}
+	li, err := os.Lstat(resolved)
+	if err != nil {
+		return "", "", fmt.Errorf("credential file %s: %w", p, unwrapPathError(err))
+	}
+	if !li.Mode().IsRegular() {
+		return "", "", fmt.Errorf("%s: %w", p, ErrNotRegular)
+	}
+	return p, resolved, nil
+}
+
+// checkFile applies the type, mode and owner rules to fi, the file at p.
+func checkFile(p string, fi os.FileInfo) error {
+	if !fi.Mode().IsRegular() {
+		return fmt.Errorf("%s: %w", p, ErrNotRegular)
+	}
+	if perm := fi.Mode().Perm(); perm&0o077 != 0 {
+		return fmt.Errorf("%s: %w (mode %04o); run chmod 600 on it", p, ErrTooPermissive, perm)
+	}
+	if !ownedByCurrentUID(fi) {
+		return fmt.Errorf("%s: %w", p, ErrNotOwner)
+	}
+	return nil
 }
 
 // expand turns path into a clean absolute path, expanding a leading ~/.

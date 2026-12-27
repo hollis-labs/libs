@@ -39,6 +39,15 @@ type Backend interface {
 // Aliaser is implemented by a Backend that also serves other schemes.
 type Aliaser interface{ Aliases() []string }
 
+// Prober is implemented by a Backend that can tell whether an entry exists
+// without reading its value: a stat, an environment lookup. Present reports
+// true when Resolve would find a usable entry, false (and no error) when
+// there is none, and an *Error when the reference or the entry is one
+// Resolve would refuse.
+type Prober interface {
+	Present(ctx context.Context, ref Ref) (bool, error)
+}
+
 // Writer is implemented by a Backend whose entries can be written.
 type Writer interface {
 	Set(ctx context.Context, ref Ref, value Secret) error
@@ -131,6 +140,55 @@ func (r *Resolver) ResolveRef(ctx context.Context, ref Ref) (res Resolved, err e
 		return Resolved{}, err
 	}
 	return r.finish(res, ref)
+}
+
+// Present reports whether ref names an entry Resolve would find, without
+// reading any secret: the backend's own Prober, with this Resolver's
+// configuration ([WithHome], [WithStateDir], [WithEnvLookup] and the rest),
+// then, when it has none, the [WithEnvFallback] variables (set and not
+// blank). A backend that cannot tell without reading (keychain, helper, op)
+// is an *Error of KindNotProbable, unless a fallback variable answers. An
+// invalid reference, or an entry Resolve would refuse (a credential file
+// others can read, say), is that *Error. Present returns no value, feeds no
+// ValueSink and makes no audit Event.
+func (r *Resolver) Present(ctx context.Context, ref string) (bool, error) {
+	parsed, err := ParseRef(ref)
+	if err != nil {
+		return false, err
+	}
+	b, ok := r.backends[parsed.Scheme]
+	if !ok {
+		return false, &Error{Kind: KindUnsupportedScheme, Ref: parsed.Scheme + "://…", Reason: "no backend for scheme " + parsed.Scheme}
+	}
+	p, probes := b.(Prober)
+	if probes {
+		probeCtx, cancel := context.WithTimeout(ctx, r.timeout)
+		defer cancel()
+		found, err := p.Present(probeCtx, parsed)
+		if err != nil {
+			err = normalize(err, parsed)
+			// As Resolve: denied and invalid do not fall back.
+			if k := KindOf(err); k != KindNotFound && k != KindUnavailable {
+				return false, err
+			}
+		}
+		if found && err == nil {
+			return true, nil
+		}
+		if r.envFallback != nil && r.envFallbackSet(parsed) {
+			return true, nil
+		}
+		return false, err
+	}
+	if r.envFallback != nil && r.envFallbackSet(parsed) {
+		return true, nil
+	}
+	return false, newErr(KindNotProbable, parsed, b.Scheme(), "this backend cannot tell whether the entry exists without reading it", nil)
+}
+
+func (r *Resolver) envFallbackSet(ref Ref) bool {
+	_, ok := r.fromEnv(ref)
+	return ok
 }
 
 // finish applies the checks every backend's answer must pass.

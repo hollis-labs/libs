@@ -28,8 +28,8 @@ func (*EnvBackend) Scheme() string { return "env" }
 
 // Resolve implements Backend.
 func (b *EnvBackend) Resolve(_ context.Context, ref Ref) (Resolved, error) {
-	if len(ref.Path) != 0 || !envName.MatchString(ref.Authority) {
-		return Resolved{}, newErr(KindInvalid, ref, "", "env references look like env://VAR_NAME", nil)
+	if err := envRef(ref); err != nil {
+		return Resolved{}, err
 	}
 	source := "env:" + ref.Authority
 	v, ok := b.lookup(ref.Authority)
@@ -37,4 +37,20 @@ func (b *EnvBackend) Resolve(_ context.Context, ref Ref) (Resolved, error) {
 		return Resolved{}, newErr(KindNotFound, ref, source, "the variable is not set", nil)
 	}
 	return Resolved{Secret: FromString(v), Source: source}, nil
+}
+
+// Present implements Prober: whether the variable is set and not blank.
+func (b *EnvBackend) Present(_ context.Context, ref Ref) (bool, error) {
+	if err := envRef(ref); err != nil {
+		return false, err
+	}
+	v, ok := b.lookup(ref.Authority)
+	return ok && strings.TrimSpace(v) != "", nil
+}
+
+func envRef(ref Ref) error {
+	if len(ref.Path) != 0 || !envName.MatchString(ref.Authority) {
+		return newErr(KindInvalid, ref, "", "env references look like env://VAR_NAME", nil)
+	}
+	return nil
 }

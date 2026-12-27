@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.2.0
+
+- `(*Resolver).Present(ctx, ref) (bool, error)`: whether `Resolve` would find the entry, without
+  reading any secret. It uses the resolver's own backends and configuration (`WithHome`,
+  `WithStateDir`, `WithEnvLookup`, `WithEnvFallback`, ...) and each backend's own path and name
+  rules, so it cannot disagree with `Resolve` about where an entry lives. A missing entry is
+  `false` and no error; a reference or entry `Resolve` would refuse is that error (an invalid
+  managed name, a credential file others can read). Keychain, helper and op answer
+  `KindNotProbable` (they cannot tell without reading) unless an env fallback variable is set.
+  Present feeds no `ValueSink` and makes no audit event.
+- `Prober` interface, implemented by `FileBackend` (stat-only, by `credfile.Check`) and
+  `EnvBackend`; new `KindNotProbable`.
+- `credfile.Check(path, opts)`: `Read`'s path, symlink, type, mode, owner and size rules without
+  opening the file. Only a file of whitespace passes `Check` and fails `Read`.
+
 ## v0.1.0 — 2026-10-15
 
 Imported with history from the private go-secrets repository (`feat/mvp`); now public here.

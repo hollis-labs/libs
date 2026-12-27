@@ -31,6 +31,10 @@ const (
 	KindTooLarge Kind = "too_large"
 	// KindUnsupportedScheme: no backend is registered for the scheme.
 	KindUnsupportedScheme Kind = "unsupported_scheme"
+	// KindNotProbable: Resolver.Present cannot tell whether the entry exists
+	// without reading it (a keychain, a helper, 1Password): the backend is
+	// not a Prober.
+	KindNotProbable Kind = "not_probable"
 )
 
 // Error is the one error type this package returns.
@@ -118,6 +122,8 @@ func (e *Error) Guidance() string {
 		return "The value is larger than the backend allows."
 	case KindUnsupportedScheme:
 		return "No backend is registered for this scheme."
+	case KindNotProbable:
+		return "This backend cannot say whether the entry exists without reading it. Resolve it to find out."
 	}
 	return ""
 }

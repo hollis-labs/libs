@@ -305,3 +305,50 @@ func TestRead_RefusesDevices(t *testing.T) {
 		}
 	}
 }
+
+// Check applies Read's rules without opening the file: it agrees with Read
+// on every file below, except one of only whitespace, which only reading
+// can tell is empty.
+func TestCheck_AgreesWithRead(t *testing.T) {
+	dir := t.TempDir()
+	outside := t.TempDir()
+	fifo := filepath.Join(dir, "fifo")
+	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	escape := filepath.Join(dir, "escape")
+	if err := os.Symlink(writeCred(t, outside, "far", secret, 0o600), escape); err != nil {
+		t.Fatal(err)
+	}
+	for name, path := range map[string]string{
+		"private":   writeCred(t, dir, "ok", secret+"\n", 0o600),
+		"open":      writeCred(t, dir, "open", secret, 0o644),
+		"empty":     writeCred(t, dir, "empty", "", 0o600),
+		"oversized": writeCred(t, dir, "big", strings.Repeat("a", MaxSize+1), 0o600),
+		"missing":   filepath.Join(dir, "missing"),
+		"directory": outside,
+		"fifo":      fifo,
+		"escape":    escape,
+		"relative":  "relative/path",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, rerr := Read(path, Options{Roots: []string{dir}})
+			cerr := Check(path, Options{Roots: []string{dir}})
+			if (rerr == nil) != (cerr == nil) {
+				t.Fatalf("Read %v, Check %v", rerr, cerr)
+			}
+			for _, want := range []error{ErrNotAbsolute, ErrNotRegular, ErrTooPermissive, ErrNotOwner, ErrSymlinkEscape, ErrEmpty, ErrTooLarge, fs.ErrNotExist} {
+				if errors.Is(rerr, want) != errors.Is(cerr, want) {
+					t.Errorf("Read %v, Check %v: disagree on %v", rerr, cerr, want)
+				}
+			}
+		})
+	}
+	blank := writeCred(t, dir, "blank", "  \n", 0o600)
+	if _, err := Read(blank, Options{}); !errors.Is(err, ErrEmpty) {
+		t.Errorf("Read of a blank file: %v", err)
+	}
+	if err := Check(blank, Options{}); err != nil {
+		t.Errorf("Check of a blank file (only reading tells): %v", err)
+	}
+}

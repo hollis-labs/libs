@@ -35,17 +35,55 @@ func (*FileBackend) Scheme() string { return "file" }
 
 // Resolve implements Backend.
 func (b *FileBackend) Resolve(_ context.Context, ref Ref) (Resolved, error) {
+	path, roots, err := b.locate(ref)
+	if err != nil {
+		return Resolved{}, err
+	}
+	v, err := credfile.Read(path, credfile.Options{Roots: roots})
+	if err != nil {
+		return Resolved{}, classifyFile(ref, err)
+	}
+	return Resolved{Secret: FromString(v), Source: "file"}, nil
+}
+
+// Present implements Prober: whether Resolve would find a usable file, by
+// the same path rules (managed names, ~ through [WithHome], the state
+// directory) and credfile.Check, without opening or reading it. A missing
+// file is false and no error; a file Resolve would refuse (too open, another
+// owner, empty, a symlink out of its roots) is that error.
+func (b *FileBackend) Present(_ context.Context, ref Ref) (bool, error) {
+	path, roots, err := b.locate(ref)
+	if err != nil {
+		return false, err
+	}
+	if err := credfile.Check(path, credfile.Options{Roots: roots}); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return false, nil
+		}
+		return false, classifyFile(ref, err)
+	}
+	return true, nil
+}
+
+// locate is the file a reference names and the roots a symlink to it may
+// resolve into: a managed entry under the state directory, or a path, ~
+// resolved through the user database (or [WithHome]).
+func (b *FileBackend) locate(ref Ref) (string, []string, error) {
 	if len(ref.Path) != 1 {
-		return Resolved{}, newErr(KindInvalid, ref, "", "file references look like file:///abs/path or file://~/path", nil)
+		return "", nil, newErr(KindInvalid, ref, "", "file references look like file:///abs/path or file://~/path", nil)
 	}
 	path := ref.Path[0]
 	if isManaged(path) {
-		return b.resolveManaged(ref)
+		root, entry, err := b.managedPath(ref)
+		if err != nil {
+			return "", nil, err
+		}
+		return entry, []string{root}, nil
 	}
 	home, herr := b.homeDir()
 	if path == "~" || strings.HasPrefix(path, "~/") {
 		if herr != nil {
-			return Resolved{}, newErr(KindUnavailable, ref, "file", "cannot resolve ~: no home directory", herr)
+			return "", nil, newErr(KindUnavailable, ref, "file", "cannot resolve ~: no home directory", herr)
 		}
 		path = home + strings.TrimPrefix(path, "~")
 	}
@@ -53,11 +91,7 @@ func (b *FileBackend) Resolve(_ context.Context, ref Ref) (Resolved, error) {
 	if herr == nil {
 		roots = append(roots, home)
 	}
-	v, err := credfile.Read(path, credfile.Options{Roots: roots})
-	if err != nil {
-		return Resolved{}, classifyFile(ref, err)
-	}
-	return Resolved{Secret: FromString(v), Source: "file"}, nil
+	return path, roots, nil
 }
 
 func (b *FileBackend) homeDir() (string, error) {
@@ -153,18 +187,6 @@ func validSegment(s string) bool {
 		}
 	}
 	return true
-}
-
-func (b *FileBackend) resolveManaged(ref Ref) (Resolved, error) {
-	root, path, err := b.managedPath(ref)
-	if err != nil {
-		return Resolved{}, err
-	}
-	v, err := credfile.Read(path, credfile.Options{Roots: []string{root}})
-	if err != nil {
-		return Resolved{}, classifyFile(ref, err)
-	}
-	return Resolved{Secret: FromString(v), Source: "file"}, nil
 }
 
 // Set implements Writer for managed references. The entry is written 0600 in a
