@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.2.0
 
 - Steering, the mid-turn input extension (`steering.go`): an Agent that
   implements `Steerer` is advertised at the top level of the initialize
