@@ -535,7 +535,6 @@ type Session struct {
 	turn   context.CancelFunc
 	cur    Turn            // the running turn, zero between turns
 	curCtx context.Context // the running turn's context, nil between turns
-	seq    uint64          // turns started
 	cancel bool            // the current turn was cancelled by the client
 	queue  []*ticket       // admitted prompts in wire order; queue[0] may run
 	closed bool            // session/close: later prompts find the session gone
@@ -733,8 +732,7 @@ func (s *Session) prompt(ctx context.Context, t *ticket, req PromptRequest) (any
 		s.mu.Unlock()
 		return nil, ErrUnknownSession(s.id)
 	}
-	s.seq++
-	s.cur = Turn{session: s.id, seq: s.seq}
+	s.cur = newTurn(s.id)
 	turnCtx = context.WithValue(turnCtx, turnKey{}, s.cur)
 	s.turn, s.curCtx, s.cancel = stop, turnCtx, false
 	s.mu.Unlock()

@@ -13,6 +13,8 @@
   context that ends with it, and must give the input to that turn only;
   `Agent.Prompt` finds its own with `TurnOf(ctx)`. A steer whose turn ended
   first is answered `promptRequired` and never reaches a later turn.
+  Turns are unique in the process, across a session's close and resume,
+  load, and connections.
 - `ServerOptions.InitializeMeta` and `Server.InitializeMeta`: the initialize
   result's top-level `_meta`.
 

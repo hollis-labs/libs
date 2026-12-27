@@ -374,3 +374,131 @@ func TestSteeringAfterCancelInWireOrder(t *testing.T) {
 		t.Errorf("Steer called %d times for a cancelled turn", a.calls())
 	}
 }
+
+// resumeSteer is barrierSteer for a session that is closed and resumed: its
+// turn A can be cancelled or finish on its own (finish), and every Prompt
+// reports its turn.
+type resumeSteer struct {
+	*barrierSteer
+	turns  chan acp.Turn
+	finish chan struct{}
+}
+
+func (r *resumeSteer) CloseSession(context.Context, *acp.Session) error { return nil }
+
+func (r *resumeSteer) ResumeSession(context.Context, *acp.Session, acp.ResumeSessionRequest) (acp.ResumeSessionResponse, error) {
+	return acp.ResumeSessionResponse{}, nil
+}
+
+func (r *resumeSteer) Prompt(ctx context.Context, s *acp.Session, req acp.PromptRequest) (acp.PromptResponse, error) {
+	turn, _ := acp.TurnOf(ctx)
+	r.turns <- turn
+	if acp.PromptText(req.Prompt) == "turn A (finishes)" {
+		select {
+		case <-r.finish:
+			return acp.PromptResponse{StopReason: acp.StopEndTurn}, nil
+		case <-ctx.Done():
+			return acp.PromptResponse{StopReason: acp.StopCancelled}, nil
+		}
+	}
+	return r.barrierSteer.Prompt(ctx, s, req)
+}
+
+// Turns are unique across a session's close and resume (re-review of
+// b6b35f43): a steer held while turn A ends (cancelled, or finishing on its
+// own) and the session is closed, resumed and runs turn B answers
+// promptRequired, and B gets nothing from it, though the agent keys its
+// inbox by Turn and ignores ctx.
+func TestSteeringTurnUniqueAcrossResume(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		cancel bool
+	}{{"A cancelled", true}, {"A finished", false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := &resumeSteer{
+				barrierSteer: &barrierSteer{steerAgent: newSteerAgent(), entered: make(chan acp.Turn, 1), proceed: make(chan struct{})},
+				turns:        make(chan acp.Turn, 2), finish: make(chan struct{}),
+			}
+			c, h, _, id := steerConn(t, r, acp.ServerOptions{})
+			cx := ctx(t)
+			promptA := "turn A (finishes)"
+			if tc.cancel {
+				promptA = "turn A"
+			}
+			first, err := c.Conn().Send(acp.MethodSessionPrompt, acp.PromptRequest{SessionID: id, Prompt: []acp.ContentBlock{acp.TextBlock(promptA)}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			turnA := <-r.turns
+			steer, err := c.Conn().Send(acp.MethodSessionSteering, acp.SteeringRequest{SessionID: id, Prompt: []acp.ContentBlock{acp.TextBlock("for A only")}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := <-r.entered; got != turnA {
+				t.Fatalf("steer given turn %v, want A %v", got, turnA)
+			}
+			if tc.cancel {
+				if err := c.Cancel(cx, id); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				close(r.finish)
+			}
+			var resp acp.PromptResponse
+			if err := first.Wait(cx, &resp); err != nil {
+				t.Fatal(err)
+			}
+			if err := c.CloseSession(cx, id); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := c.ResumeSession(cx, acp.ResumeSessionRequest{SessionID: id, Cwd: t.TempDir()}); err != nil {
+				t.Fatal(err)
+			}
+			second, err := c.Conn().Send(acp.MethodSessionPrompt, acp.PromptRequest{SessionID: id, Prompt: []acp.ContentBlock{acp.TextBlock("turn B")}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			turnB := <-r.turns
+			if turnB == turnA {
+				t.Fatalf("the resumed session's first turn equals A's: %v", turnB)
+			}
+			waitTurn(h)
+			close(r.proceed)
+			var out acp.SteeringResponse
+			if err := steer.Wait(cx, &out); err != nil || out.Outcome != acp.SteeringPromptRequired {
+				t.Fatalf("A's held steer = %+v, %v; want promptRequired", out, err)
+			}
+			if got, err := c.Steer(cx, id, []acp.ContentBlock{acp.TextBlock("for B")}); err != nil || got.Outcome != acp.SteeringInjected {
+				t.Fatalf("steer for B = %+v, %v", got, err)
+			}
+			<-r.entered
+			if err := second.Wait(cx, &resp); err != nil || resp.StopReason != acp.StopEndTurn {
+				t.Fatalf("turn B = %+v, %v", resp, err)
+			}
+			for _, n := range h.take() {
+				if strings.Contains(n.Update.Content.Text, "for A only") {
+					t.Fatalf("A's steer reached the stream: %+v", n.Update)
+				}
+			}
+		})
+	}
+}
+
+// Turns are unique across connections too.
+func TestTurnsUniqueAcrossConnections(t *testing.T) {
+	seen := map[acp.Turn]bool{}
+	for i := 0; i < 3; i++ {
+		r := &resumeSteer{barrierSteer: &barrierSteer{steerAgent: newSteerAgent(), entered: make(chan acp.Turn, 1), proceed: make(chan struct{})},
+			turns: make(chan acp.Turn, 1), finish: make(chan struct{})}
+		close(r.finish)
+		c, _, _, id := steerConn(t, r, acp.ServerOptions{})
+		if _, err := c.Prompt(ctx(t), acp.PromptRequest{SessionID: id, Prompt: []acp.ContentBlock{acp.TextBlock("turn A (finishes)")}}); err != nil {
+			t.Fatal(err)
+		}
+		turn := <-r.turns
+		if seen[turn] {
+			t.Fatalf("turn %v repeated on connection %d (session %s)", turn, i, id)
+		}
+		seen[turn] = true
+	}
+}

@@ -3,6 +3,7 @@ package acp
 import (
 	"context"
 	"encoding/json"
+	"sync/atomic"
 )
 
 // Steering is the mid-turn input extension ACP clients such as Tether use to
@@ -64,11 +65,19 @@ type SteeringResponse struct {
 
 // Turn identifies one turn of a session: one call of Agent.Prompt. Prompt
 // finds its own with TurnOf(ctx); a Steerer is told which turn a steer is
-// for. Turns compare with ==; the zero Turn is no turn.
+// for. Turns compare with ==, and two calls of Agent.Prompt never have
+// equal turns in one process, whatever their session, connection or
+// attachment (a session closed and resumed, or loaded again, gets new
+// turns). The zero Turn is no turn.
 type Turn struct {
 	session string
-	seq     uint64
+	seq     uint64 // from turnSeq: unique in the process
 }
+
+// turnSeq numbers every turn the process starts.
+var turnSeq atomic.Uint64
+
+func newTurn(session string) Turn { return Turn{session: session, seq: turnSeq.Add(1)} }
 
 // IsZero reports whether t is no turn.
 func (t Turn) IsZero() bool { return t.seq == 0 }
