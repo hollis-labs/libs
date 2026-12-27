@@ -1,7 +1,6 @@
 package agentdir
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -44,21 +43,30 @@ func ListSkills(dir string) ([]SkillRef, error) {
 // Frontmatter strict YAML rejects (an unquoted ": " in a description, which
 // Claude Code accepts) is read leniently for its name and description: each
 // top-level "key: value" line split at its first ": ", surrounding quotes
-// removed; the ref is marked Lenient. Only a problem with dir itself (it is
-// not a real directory, or cannot be read) is an error; a missing dir has
-// no skills.
+// removed; the ref is marked Lenient. A dir that is not a real directory or
+// cannot be read (a symlink, a symlink loop, no permission) is itself one
+// skipped entry, with no skills; a missing dir has no skills. The error is
+// always nil: it is there for a later failure that is not a skill's.
 func ListSkillsTolerant(dir string) ([]SkillRef, []SkippedSkill, error) {
 	return listSkills(dir, true, func(path string) ([]byte, error) { return readFile(path, true) })
 }
 
 func listSkills(dir string, tolerant bool, read func(string) ([]byte, error)) ([]SkillRef, []SkippedSkill, error) {
 	exists, err := realDir(dir, true)
-	if err != nil || !exists {
-		return nil, nil, err
+	if err == nil && !exists {
+		return nil, nil, nil
 	}
-	entries, err := os.ReadDir(dir)
+	var entries []os.DirEntry
+	if err == nil {
+		entries, err = os.ReadDir(dir)
+	}
 	if err != nil {
-		return nil, nil, err
+		if !tolerant {
+			return nil, nil, err
+		}
+		// The directory itself cannot be listed (a symlink, a loop, no
+		// permission): it is skipped, and the rest of the agent loads.
+		return nil, []SkippedSkill{{File: dir, Err: err}}, nil
 	}
 	var refs []SkillRef
 	var skipped []SkippedSkill
@@ -122,29 +130,22 @@ func ReadSkill(ref SkillRef) (map[string]any, string, error) {
 }
 
 // parseSkillMode is parseSkill, with the lenient fallback when lenient is
-// set; it reports whether the fallback was used.
+// set; it reports whether the fallback was used. Without lenient, the error
+// is exactly parseSkill's (yaml's own, as v0.7.0 returned it).
 func parseSkillMode(raw []byte, lenient bool) (map[string]any, string, bool, error) {
 	meta, body, err := parseSkill(raw)
-	var yerr *yamlError
-	if err == nil || !lenient || !errors.As(err, &yerr) {
+	if err == nil || !lenient {
 		return meta, body, false, err
 	}
-	meta = lenientFrontmatter(yerr.front)
-	if meta == nil {
+	front, body, ok := splitFrontmatter(string(raw))
+	if !ok {
 		return nil, "", false, err
 	}
-	return meta, yerr.body, true, nil
+	if meta = lenientFrontmatter(front); meta == nil {
+		return nil, "", false, err
+	}
+	return meta, body, true, nil
 }
-
-// yamlError is frontmatter strict YAML rejected, with what the lenient
-// fallback reads.
-type yamlError struct {
-	front, body string
-	err         error
-}
-
-func (e *yamlError) Error() string { return e.err.Error() }
-func (e *yamlError) Unwrap() error { return e.err }
 
 // lenientFrontmatter reads name and description from frontmatter strict YAML
 // rejects, each top-level "key: value" line split at its first ": ", with
@@ -174,22 +175,35 @@ func lenientFrontmatter(front string) map[string]any {
 
 func parseSkill(raw []byte) (map[string]any, string, error) {
 	text := string(raw)
-	first, rest, ok := strings.Cut(text, "\n")
-	if !ok || strings.TrimSuffix(first, "\r") != "---" {
-		return nil, text, nil
+	front, body, ok := splitFrontmatter(text)
+	if !ok {
+		if first, _, cut := strings.Cut(text, "\n"); !cut || strings.TrimSuffix(first, "\r") != "---" {
+			return nil, text, nil
+		}
+		return nil, "", fmt.Errorf("unterminated skill frontmatter")
+	}
+	var meta map[string]any
+	if err := yaml.Unmarshal([]byte(front), &meta); err != nil {
+		return nil, "", err
+	}
+	return meta, body, nil
+}
+
+// splitFrontmatter splits text that opens with a "---" line into the
+// frontmatter before the next "---" line and the body after it. ok is false
+// when text does not open with "---" or the frontmatter is unterminated.
+func splitFrontmatter(text string) (front, body string, ok bool) {
+	first, rest, cut := strings.Cut(text, "\n")
+	if !cut || strings.TrimSuffix(first, "\r") != "---" {
+		return "", "", false
 	}
 	remaining := rest
 	for remaining != "" {
 		line, next, _ := strings.Cut(remaining, "\n")
 		if strings.TrimSuffix(line, "\r") == "---" {
-			var meta map[string]any
-			front := rest[:len(rest)-len(remaining)]
-			if err := yaml.Unmarshal([]byte(front), &meta); err != nil {
-				return nil, "", &yamlError{front: front, body: next, err: err}
-			}
-			return meta, next, nil
+			return rest[:len(rest)-len(remaining)], next, true
 		}
 		remaining = next
 	}
-	return nil, "", fmt.Errorf("unterminated skill frontmatter")
+	return "", "", false
 }

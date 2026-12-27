@@ -1,12 +1,15 @@
 package agentdir
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
 // tolerantAgent is an agent directory whose skills/ has one good skill, one
@@ -141,18 +144,97 @@ func TestReadSkillFollowsTheListing(t *testing.T) {
 	}
 }
 
-// A missing skills directory has no skills; a skills path that is not a
-// real directory is still an error.
+// A missing skills directory has no skills. In tolerant mode a skills path
+// that cannot be listed (a file, a symlink loop, no permission) is one
+// skipped entry, and LoadWith keeps the rest of the agent (review L1a,
+// 34293); strict Load still fails.
 func TestTolerantListingDirectoryErrors(t *testing.T) {
 	refs, skipped, err := ListSkillsTolerant(filepath.Join(t.TempDir(), "missing"))
 	if err != nil || refs != nil || skipped != nil {
 		t.Errorf("missing dir: %v %v %v", refs, skipped, err)
 	}
-	file := filepath.Join(t.TempDir(), "skills")
-	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+	for name, setup := range map[string]func(t *testing.T, skills string){
+		"file": func(t *testing.T, skills string) {
+			if err := os.WriteFile(skills, []byte("x"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"symlink loop": func(t *testing.T, skills string) {
+			if err := os.Symlink(skills, skills); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"unreadable": func(t *testing.T, skills string) {
+			if os.Geteuid() == 0 {
+				t.Skip("root reads any directory")
+			}
+			if err := os.Mkdir(skills, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(skills, 0); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(skills, 0o700) })
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := tolerantAgent(t)
+			skills := filepath.Join(root, "skills")
+			if err := os.RemoveAll(skills); err != nil {
+				t.Fatal(err)
+			}
+			setup(t, skills)
+			refs, skipped, err := ListSkillsTolerant(skills)
+			if err != nil || len(refs) != 0 || len(skipped) != 1 || skipped[0].File != skills || skipped[0].Err == nil {
+				t.Errorf("ListSkillsTolerant: %v %+v %v", refs, skipped, err)
+			}
+			snap, err := LoadWith(root, LoadOptions{TolerantSkills: true})
+			if err != nil {
+				t.Fatalf("tolerant LoadWith failed the agent: %v", err)
+			}
+			if snap.Definition.Name == "" || len(snap.Skills) != 0 || len(snap.SkippedSkills) != 1 || snap.SkippedSkills[0].File != skills {
+				t.Errorf("snapshot: name %q skills %+v skipped %+v", snap.Definition.Name, snap.Skills, snap.SkippedSkills)
+			}
+			if _, err := Load(root); err == nil {
+				t.Error("strict Load accepted it")
+			}
+		})
+	}
+}
+
+// Strict ReadSkill and ListSkills return yaml's own error, as v0.7.0 did,
+// so a caller's type assertion still holds (review L1b, 34294); only the
+// tolerant path reads leniently.
+func TestStrictErrorsAreYAMLs(t *testing.T) {
+	dir := t.TempDir()
+	skill := filepath.Join(dir, "seq", "SKILL.md")
+	if err := os.MkdirAll(filepath.Dir(skill), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := ListSkillsTolerant(file); err == nil {
-		t.Error("a file as the skills directory was accepted")
+	if err := os.WriteFile(skill, []byte("---\n- a\n- b\n---\nbody"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err := ReadSkill(SkillRef{Name: "seq", Dir: filepath.Dir(skill), File: skill})
+	// A v0.7.0 caller's direct assertion.
+	if _, ok := err.(*yaml.TypeError); !ok { //nolint:errorlint // the exact type, as a v0.7.0 caller asserts it
+		t.Fatalf("strict ReadSkill error is %T (%v), want *yaml.TypeError", err, err)
+	}
+	if _, err := ListSkills(dir); !errors.As(err, new(*yaml.TypeError)) {
+		t.Errorf("strict ListSkills error %T (%v) does not wrap *yaml.TypeError", err, err)
+	}
+	if _, err := Load(func() string {
+		root := tolerantAgent(t)
+		if err := os.RemoveAll(filepath.Join(root, "skills")); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Join(root, "skills", "seq"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, "skills", "seq", "SKILL.md"), []byte("---\n- a\n---\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return root
+	}()); !errors.As(err, new(*yaml.TypeError)) {
+		t.Errorf("strict Load error %T (%v) does not wrap *yaml.TypeError", err, err)
 	}
 }
