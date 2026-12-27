@@ -97,6 +97,10 @@ type ServerOptions struct {
 	// says a resume MUST NOT replay, so without it replayFrom is ignored
 	// (dropped before ResumeSession) on a v1 connection.
 	ResumeReplay bool
+	// InitializeMeta is advertised as the initialize result's top-level
+	// _meta, for extensions clients look for there rather than under
+	// agentCapabilities._meta. Server adds MetaSteering for a Steerer.
+	InitializeMeta Meta
 	// ReplayCursors are replayFrom types the agent serves besides "start".
 	// A session/resume with any other type is refused with -32602.
 	ReplayCursors []string
@@ -140,6 +144,23 @@ func (srv *Server) Capabilities() AgentCapabilities {
 		}
 	}
 	return caps
+}
+
+// InitializeMeta is the top-level _meta Server sends in the initialize
+// result: ServerOptions.InitializeMeta, plus MetaSteering when the Agent is a
+// Steerer.
+func (srv *Server) InitializeMeta() Meta {
+	var m Meta
+	for k, v := range srv.opts.InitializeMeta {
+		if m == nil {
+			m = Meta{}
+		}
+		m[k] = v
+	}
+	if _, ok := srv.agent.(Steerer); ok {
+		_ = m.Set(MetaSteering, SteeringSupport{Supported: true})
+	}
+	return m
 }
 
 // Serve runs one connection over t until it ends. Over stdio an agent's main
@@ -418,6 +439,10 @@ func (ac *agentConn) HandleRequest(ctx context.Context, method string, params js
 		}
 		resp.ConfigOptions = orEmpty(resp.ConfigOptions)
 		return resp, nil
+	case MethodSessionSteering:
+		if st, ok := a.(Steerer); ok {
+			return ac.steer(ctx, st, params)
+		}
 	}
 	if ext, ok := a.(ExtensionHandler); ok && IsExtensionMethod(method) {
 		return ext.HandleExtension(ctx, method, params)
@@ -471,6 +496,7 @@ func (ac *agentConn) initialize(params json.RawMessage) (any, error) {
 		AgentCapabilities: ac.srv.Capabilities(),
 		AuthMethods:       orEmpty(ac.srv.opts.AuthMethods),
 		AgentInfo:         ac.srv.opts.Info,
+		Meta:              ac.srv.InitializeMeta(),
 	}, nil
 }
 
